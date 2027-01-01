@@ -18,6 +18,8 @@ build/
 # 这里写 _bench/* 而不是 _bench/：父目录被排除时无法再用 ! 反选文件，
 # 写成通配才能让 README.md 继续被跟踪。
 BuildTest/_bench/*
+BuildTest/.idea/*
+
 !BuildTest/_bench/README.md
 # ignore test files
 bin/
