@@ -1,605 +1,226 @@
 #include "MainWindow.h"
-#include "PlaceholderLineEdit.h"
-#include "../CompressorFileSystem/Commons/include/FileLibrary.h"
+
+#include "NativeDialogs.h"
+#include "Translations.h"
+#include "UiUtils.h"
 #include "../CompressorFileSystem/Strategy/include/StrategyFactory.h"
 
-#include <QTextDocument>
+#include <algorithm>
+#include <commctrl.h>
 
-QWidget* MainWindow::createCompressionTab()
-{
-    QWidget *tab = new QWidget();
-    tab->setStyleSheet("background: transparent;");
+using namespace UiText;
 
-    QVBoxLayout *mainVLayout = new QVBoxLayout(tab);
-    mainVLayout->setSpacing(0);
-    mainVLayout->setContentsMargins(0, 0, 0, 0);
-
-    QString btnStyle =
-        "QPushButton { "
-        "   background: rgba(255, 255, 255, 160); "
-        "   border: 1px solid rgba(180, 180, 180, 180); "
-        "   border-radius: 5px; "
-        "   padding: 8px 18px; "
-        "   font-weight: bold; "
-        "   color: #4f5d6e; "
-        "} "
-        "QPushButton:hover { "
-        "   background: rgba(255, 255, 255, 200); "
-        "   border: 1px solid rgba(150, 150, 150, 200); "
-        "} "
-        "QPushButton:pressed { "
-        "   background: rgba(220, 220, 220, 180); "
-        "} "
-        "QPushButton:disabled { "
-        "   background: rgba(200, 200, 200, 140); "
-        "   color: #8d98a6; "
-        "}";
-
-    QString groupBoxStyle =
-        "QGroupBox { "
-        "   background: rgba(255, 255, 255, 130); "
-        "   border: 1px solid rgba(200, 200, 200, 150); "
-        "   border-radius: 8px; "
-        "   margin-top: 12px; "
-        "   padding-top: 12px; "
-        "   font-weight: bold; "
-        "   color: #4f5d6e; "
-        "} "
-        "QGroupBox::title { "
-        "   subcontrol-origin: margin; "
-        "   left: 12px; "
-        "   padding: 0 8px 8px 8px; "
-        "} "
-        "QLabel { background: transparent; color: #4f5d6e; } "
-        "QLineEdit { "
-        "   background: rgba(255, 255, 255, 180); "
-        "   border: 1px solid rgba(200, 200, 200, 180); "
-        "   border-radius: 4px; "
-        "   padding: 6px; "
-        "   color: #4f5d6e; "
-        "}";
-
-    QWidget *contentBox = new QWidget();
-    contentBox->setStyleSheet("background: transparent;");
-    QHBoxLayout *contentLayout = new QHBoxLayout(contentBox);
-    contentLayout->setSpacing(10);
-    contentLayout->setContentsMargins(0, 0, 0, 0);
-
-    QWidget *leftColumn = new QWidget();
-    leftColumn->setStyleSheet("background: transparent;");
-    leftColumn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    QVBoxLayout *leftLayout = new QVBoxLayout(leftColumn);
-    leftLayout->setSpacing(10);
-    leftLayout->setContentsMargins(0, 0, 0, 0);
-
-    QGroupBox *fileGroup = new QGroupBox(tr("Files to Compress"));
-    fileGroup->setStyleSheet(groupBoxStyle);
-    QVBoxLayout *fileLayout = new QVBoxLayout(fileGroup);
-
-    m_fileListWidget = new QListWidget();
-    m_fileListWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    m_fileListWidget->setStyleSheet(
-        "QListWidget { "
-        "   background: rgba(255, 255, 255, 160); "
-        "   border: 1px solid rgba(200, 200, 200, 180); "
-        "   border-radius: 5px; "
-        "   color: #4f5d6e; "
-        "} "
-        "QListWidget::item { padding: 6px; } "
-        "QListWidget::item:selected { background: rgba(200, 200, 200, 150); }"
-    );
-    connect(m_fileListWidget, &QListWidget::itemSelectionChanged, this, [this]() {
-        updateOutputDirectory();
-        updateOutputFileName();
-    });
-    fileLayout->addWidget(m_fileListWidget);
-
-    QHBoxLayout *fileBtnLayout = new QHBoxLayout();
-    QPushButton *addFileBtn = new QPushButton(tr("Add Files"));
-    QPushButton *addFolderBtn = new QPushButton(tr("Add Folder"));
-    QPushButton *removeBtn = new QPushButton(tr("Remove"));
-    QPushButton *clearBtn = new QPushButton(tr("Clear"));
-
-    addFileBtn->setStyleSheet(btnStyle);
-    addFolderBtn->setStyleSheet(btnStyle);
-    removeBtn->setStyleSheet(btnStyle);
-    clearBtn->setStyleSheet(btnStyle);
-
-    connect(addFileBtn, &QPushButton::clicked, this, &MainWindow::onAddFilesClicked);
-    connect(addFolderBtn, &QPushButton::clicked, this, &MainWindow::onAddFolderClicked);
-    connect(removeBtn, &QPushButton::clicked, this, &MainWindow::onRemoveFileClicked);
-    connect(clearBtn, &QPushButton::clicked, this, &MainWindow::onClearFilesClicked);
-
-    fileBtnLayout->addWidget(addFileBtn);
-    fileBtnLayout->addWidget(addFolderBtn);
-    fileBtnLayout->addWidget(removeBtn);
-    fileBtnLayout->addWidget(clearBtn);
-    fileLayout->addLayout(fileBtnLayout);
-
-    leftLayout->addWidget(fileGroup);
-
-    QGroupBox *outputGroup = new QGroupBox(tr("Output Settings"));
-    outputGroup->setStyleSheet(groupBoxStyle);
-    QGridLayout *outputLayout = new QGridLayout(outputGroup);
-
-    outputLayout->addWidget(new QLabel(tr("Output Directory:")), 0, 0);
-    m_outputDirEdit = new PlaceholderLineEdit();
-    applyPlaceholderPalette(m_outputDirEdit);
-    setPlaceholderHint(m_outputDirEdit, tr("Auto-filled from selected items"));
-    outputLayout->addWidget(m_outputDirEdit, 0, 1);
-    QPushButton *browseOutDirBtn = new QPushButton(tr("Browse"));
-    browseOutDirBtn->setStyleSheet(btnStyle);
-    connect(browseOutDirBtn, &QPushButton::clicked, this, &MainWindow::onBrowseOutputDirClicked);
-    outputLayout->addWidget(browseOutDirBtn, 0, 2);
-
-    outputLayout->addWidget(new QLabel(tr("Output Filename:")), 1, 0);
-    m_outputFileNameEdit = new PlaceholderLineEdit();
-    applyPlaceholderPalette(m_outputFileNameEdit);
-    setPlaceholderHint(m_outputFileNameEdit, tr("Example: SHINKU_YONAGI"));
-    outputLayout->addWidget(m_outputFileNameEdit, 1, 1, 1, 2);
-
-    outputLayout->addWidget(new QLabel(tr("Password:")), 2, 0);
-    m_passwordEdit = new PlaceholderLineEdit();
-    applyPlaceholderPalette(m_passwordEdit);
-    m_passwordEdit->setEchoMode(QLineEdit::Password);
-    setPlaceholderHint(m_passwordEdit, tr("Enter a password"));
-    outputLayout->addWidget(m_passwordEdit, 2, 1, 1, 2);
-
-    leftLayout->addWidget(outputGroup);
-    leftLayout->addStretch();
-
-    QWidget *rightColumn = new QWidget();
-    rightColumn->setStyleSheet("background: transparent;");
-    rightColumn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    QVBoxLayout *rightLayout = new QVBoxLayout(rightColumn);
-    rightLayout->setSpacing(10);
-    rightLayout->setContentsMargins(0, 0, 0, 0);
-
-    QGroupBox *modeGroup = new QGroupBox(tr("Compression Mode"));
-    modeGroup->setStyleSheet(
-        "QGroupBox { "
-        "   background: rgba(255, 255, 255, 130); "
-        "   border: 1px solid rgba(200, 200, 200, 150); "
-        "   border-radius: 8px; "
-        "   margin-top: 12px; "
-        "   padding-top: 12px; "
-        "   font-weight: bold; "
-        "   color: #4f5d6e; "
-        "} "
-        "QGroupBox::title { "
-        "   subcontrol-origin: margin; "
-        "   left: 12px; "
-        "   padding: 0 8px 8px 8px; "
-        "}"
-    );
-    QVBoxLayout *modeLayout = new QVBoxLayout(modeGroup);
-
-    m_compressModeCombo = new QComboBox();
-    m_compressModeCombo->addItem(tr("Huffman Only (Default)"),
-        static_cast<int>(Y_flib::CompressionMode::HuffmanOnly));
-    m_compressModeCombo->addItem(tr("Huffman + AES"),
-        static_cast<int>(Y_flib::CompressionMode::HuffmanAES));
-    m_compressModeCombo->addItem(tr("AES Only"),
-        static_cast<int>(Y_flib::CompressionMode::AESOnly));
-    m_compressModeCombo->addItem(tr("Pack Only"),
-        static_cast<int>(Y_flib::CompressionMode::PackOnly));
-    m_compressModeCombo->setCurrentIndex(0);
-    m_compressModeCombo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    m_compressModeCombo->setMinimumContentsLength(16);
-    m_compressModeCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    m_compressModeCombo->setStyleSheet(
-        "QComboBox { "
-        "   background: rgba(255, 255, 255, 180); "
-        "   border: 1px solid rgba(200, 200, 200, 180); "
-        "   border-radius: 4px; "
-        "   padding: 6px 20px 6px 6px; "
-        "   color: #4f5d6e; "
-        "} "
-        "QComboBox:hover { "
-        "   background: rgba(255, 255, 255, 220); "
-        "   border: 1px solid rgba(150, 150, 150, 200); "
-        "} "
-        "QComboBox:disabled { "
-        "   background: rgba(200, 200, 200, 140); "
-        "   color: #8d98a6; "
-        "} "
-        "QComboBox::drop-down { "
-        "   subcontrol-origin: padding; "
-        "   subcontrol-position: center right; "
-        "   width: 20px; "
-        "   border-left: 1px solid rgba(200, 200, 200, 180); "
-        "   border-top-right-radius: 4px; "
-        "   border-bottom-right-radius: 4px; "
-        "} "
-        "QComboBox::down-arrow { "
-        "   width: 8px; "
-        "   height: 8px; "
-        "   background: #666; "
-        "} "
-        "QComboBox::down-arrow:disabled { "
-        "   background: #aaa; "
-        "} "
-        "QComboBox QAbstractItemView { "
-        "   background: rgba(255, 255, 255, 220); "
-        "   border: 1px solid rgba(200, 200, 200, 180); "
-        "   color: #4f5d6e; "
-        "   selection-background-color: rgba(200, 200, 200, 150); "
-        "}"
-    );
-    connect(m_compressModeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
-        const Y_flib::CompressionMode mode =
-            static_cast<Y_flib::CompressionMode>(m_compressModeCombo->currentData().toInt());
-        const bool needsEncryption = Y_flib::StrategyFactory::hasEncryption(mode);
-        m_passwordEdit->setEnabled(needsEncryption);
-        if (!needsEncryption) {
-            setPlaceholderHint(m_passwordEdit, tr("No password needed for this mode"));
-        } else {
-            setPlaceholderHint(m_passwordEdit, tr("Enter a password"));
-        }
-    });
-    emit m_compressModeCombo->currentIndexChanged(m_compressModeCombo->currentIndex());
-
-    modeLayout->addWidget(m_compressModeCombo);
-    rightLayout->addWidget(modeGroup);
-
-    QGroupBox *progressGroup = new QGroupBox(tr("Progress"));
-    progressGroup->setStyleSheet(
-        "QGroupBox { "
-        "   background: rgba(255, 255, 255, 130); "
-        "   border: 1px solid rgba(200, 200, 200, 150); "
-        "   border-radius: 8px; "
-        "   margin-top: 12px; "
-        "   padding-top: 12px; "
-        "   font-weight: bold; "
-        "   color: #4f5d6e; "
-        "} "
-        "QGroupBox::title { "
-        "   subcontrol-origin: margin; "
-        "   left: 12px; "
-        "   padding: 0 8px 8px 8px; "
-        "}"
-    );
-    QVBoxLayout *progressLayout = new QVBoxLayout(progressGroup);
-    progressLayout->setSpacing(8);
-
-    m_compressCurrentFileLabel = new QLabel(tr("Ready"));
-    m_compressCurrentFileLabel->setStyleSheet(
-        "QLabel { "
-        "   background: transparent; "
-        "   color: #4f5d6e; "
-        "   padding: 6px; "
-        "}"
-    );
-    m_compressCurrentFileLabel->setWordWrap(false);
-    m_compressCurrentFileLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    progressLayout->addWidget(m_compressCurrentFileLabel);
-
-    m_compressProgressBar = new QProgressBar();
-    m_compressProgressBar->setValue(0);
-    m_compressProgressBar->setTextVisible(true);
-    m_compressProgressBar->setMinimumHeight(28);
-    m_compressProgressBar->setStyleSheet(
-        "QProgressBar { "
-        "   background: rgba(255, 255, 255, 160); "
-        "   border: 1px solid rgba(200, 200, 200, 180); "
-        "   border-radius: 5px; "
-        "   text-align: center; "
-        "   font-weight: bold; "
-        "   color: #4f5d6e; "
-        "} "
-        "QProgressBar::chunk { "
-        "   background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #a0a0a0, stop:1 #d0d0d0); "
-        "   border-radius: 4px; "
-        "}"
-    );
-    progressLayout->addWidget(m_compressProgressBar);
-
-    m_compressProgressLabel = new QLabel(tr("Overall: 0% | Current: 0%"));
-    m_compressProgressLabel->setStyleSheet(
-        "QLabel { "
-        "   background: transparent; "
-        "   color: #667487; "
-        "}"
-    );
-    progressLayout->addWidget(m_compressProgressLabel);
-
-    m_compressLogEdit = new QTextEdit();
-    m_compressLogEdit->setReadOnly(true);
-    m_compressLogEdit->setTextInteractionFlags(Qt::NoTextInteraction);
-    m_compressLogEdit->setFocusPolicy(Qt::NoFocus);
-    m_compressLogEdit->setCursor(Qt::ArrowCursor);
-    m_compressLogEdit->viewport()->setCursor(Qt::ArrowCursor);
-    m_compressLogEdit->setLineWrapMode(QTextEdit::NoWrap);
-    m_compressLogEdit->setStyleSheet(
-        "QTextEdit { "
-        "   background: rgba(255, 255, 255, 160); "
-        "   border: 1px solid rgba(200, 200, 200, 180); "
-        "   border-radius: 5px; "
-        "   padding: 4px; "
-        "   color: #4f5d6e; "
-        "}"
-    );
-    progressLayout->addWidget(m_compressLogEdit);
-
-    rightLayout->addWidget(progressGroup, 1);
-
-    m_startCompressBtn = new QPushButton(tr("Start Compression"));
-    m_startCompressBtn->setMinimumHeight(45);
-    m_startCompressBtn->setStyleSheet(
-        "QPushButton { "
-        "   background: rgba(255, 255, 255, 160); "
-        "   color: #4f5d6e; "
-        "   border: 2px solid rgba(150, 150, 150, 200); "
-        "   border-radius: 8px; "
-        "   font-weight: bold; "
-        "} "
-        "QPushButton:hover { "
-        "   background: rgba(255, 255, 255, 200); "
-        "   border: 2px solid rgba(120, 120, 120, 220); "
-        "} "
-        "QPushButton:pressed { "
-        "   background: rgba(220, 220, 220, 180); "
-        "} "
-        "QPushButton:disabled { "
-        "   background: rgba(200, 200, 200, 140); "
-        "   color: #8d98a6; "
-        "}"
-    );
-    connect(m_startCompressBtn, &QPushButton::clicked, this, &MainWindow::onStartCompressionClicked);
-    rightLayout->addWidget(m_startCompressBtn);
-
-    contentLayout->addWidget(leftColumn, 3);
-    contentLayout->addWidget(rightColumn, 2);
-    contentLayout->setStretch(0, 3);
-    contentLayout->setStretch(1, 2);
-
-    mainVLayout->addWidget(contentBox);
-    return tab;
-}
-
+/*
+ * 压缩页动作与工作线程事件处理。
+ *
+ * 所有控件访问都在界面线程执行；路径与口令在提交给工作类前转换为 UTF-8。
+ */
 void MainWindow::onAddFilesClicked()
 {
-    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Select Files"),
-        QString(), tr("All Files (*)"));
-
-    for (const QString &file : files) {
-        const QString cleanPath = makeValidPath(file);
-        if (!cleanPath.isEmpty() && m_fileListWidget->findItems(cleanPath, Qt::MatchExactly).isEmpty()) {
-            m_fileListWidget->addItem(cleanPath);
+    // 系统多选文件对话框：每个文件规范化为统一路径格式后去重加入列表。
+    const std::vector<std::wstring> files =
+        NativeDialogs::openFiles(m_hwnd, Tr::text(L"Select Files"), {}, true);
+    for (const std::wstring &file : files) {
+        const std::wstring clean = makeValidPath(file);
+        if (!clean.empty()) {
+            addUniqueListPath(clean);
         }
     }
-
-    updateOutputDirectory();
-    updateOutputFileName();
+    updateListHorizontalExtent();
+    updateSelectionDerivedFields();
+    InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
 void MainWindow::onAddFolderClicked()
 {
-    const QString folder = QFileDialog::getExistingDirectory(this, tr("Select Folder"),
-        QString(), QFileDialog::ShowDirsOnly);
-
-    if (!folder.isEmpty()) {
-        const QString cleanPath = makeValidPath(folder);
-        if (!cleanPath.isEmpty() && m_fileListWidget->findItems(cleanPath, Qt::MatchExactly).isEmpty()) {
-            m_fileListWidget->addItem(cleanPath);
+    // 文件夹以单条路径加入列表，展开与扫描由工作类内的核心代码完成。
+    const std::wstring folder = NativeDialogs::pickFolder(m_hwnd, Tr::text(L"Select Folder"), L"");
+    if (!folder.empty()) {
+        const std::wstring clean = makeValidPath(folder);
+        if (!clean.empty()) {
+            addUniqueListPath(clean);
         }
     }
-
-    updateOutputDirectory();
-    updateOutputFileName();
+    updateListHorizontalExtent();
+    updateSelectionDerivedFields();
+    InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
 void MainWindow::onRemoveFileClicked()
 {
-    const QList<QListWidgetItem*> items = m_fileListWidget->selectedItems();
-    for (QListWidgetItem *item : items) {
-        delete m_fileListWidget->takeItem(m_fileListWidget->row(item));
+    // LISTBOX 返回升序索引；从尾部删除可避免删除后索引偏移。
+    if (!m_fileList) {
+        return;
     }
-
-    updateOutputDirectory();
-    updateOutputFileName();
+    const int selectedCount = static_cast<int>(SendMessageW(m_fileList, LB_GETSELCOUNT, 0, 0));
+    if (selectedCount <= 0) {
+        return;
+    }
+    std::vector<int> selected(static_cast<size_t>(selectedCount));
+    const int got = static_cast<int>(SendMessageW(m_fileList, LB_GETSELITEMS, static_cast<WPARAM>(selectedCount),
+                                                  reinterpret_cast<LPARAM>(selected.data())));
+    std::sort(selected.begin(), selected.begin() + std::max(0, got));
+    for (int i = got - 1; i >= 0; --i) {
+        SendMessageW(m_fileList, LB_DELETESTRING, static_cast<WPARAM>(selected[static_cast<size_t>(i)]), 0);
+    }
+    updateListHorizontalExtent();
+    updateSelectionDerivedFields();
+    InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
 void MainWindow::onClearFilesClicked()
 {
-    m_fileListWidget->clear();
-    updateOutputDirectory();
-    updateOutputFileName();
+    // 清空列表后输出目录与文件名同步清空。
+    if (!m_fileList) {
+        return;
+    }
+    SendMessageW(m_fileList, LB_RESETCONTENT, 0, 0);
+    SendMessageW(m_fileList, LB_SETHORIZONTALEXTENT, 0, 0);
+    updateSelectionDerivedFields();
+    InvalidateRect(m_hwnd, nullptr, FALSE);
 }
 
 void MainWindow::onBrowseOutputDirClicked()
 {
-    const QString dir = QFileDialog::getExistingDirectory(this,
-        tr("Select Output Directory"), m_outputDirEdit->text(), QFileDialog::ShowDirsOnly);
-
-    if (!dir.isEmpty()) {
-        m_outputDirEdit->setText(makeValidPath(dir));
+    // 文件夹选择框以当前输出目录作为初始目录。
+    const std::wstring initial = getWindowText(m_outputDirEdit);
+    const std::wstring folder =
+        NativeDialogs::pickFolder(m_hwnd, Tr::text(L"Select Output Directory"), initial);
+    if (!folder.empty()) {
+        setWindowText(m_outputDirEdit, makeValidPath(folder));
     }
 }
 
 void MainWindow::onStartCompressionClicked()
 {
+    // 界面侧预校验：列表非空、输出目录存在、输出文件名非空、加密模式有口令。
+    // 工作类内部仍会再次校验文件与目录，避免对话框之后路径失效。
     if (m_isProcessing) {
         return;
     }
 
-    if (m_fileListWidget->count() == 0) {
-        QMessageBox::warning(this, tr("Error"), tr("Please add files to compress."));
+    const int count = static_cast<int>(SendMessageW(m_fileList, LB_GETCOUNT, 0, 0));
+    if (count <= 0) {
+        NativeDialogs::warning(m_hwnd, Tr::text(L"Error"), Tr::text(L"Please add files to compress."));
         return;
     }
 
-    const QString outputDir = m_outputDirEdit->text().trimmed();
-    if (outputDir.isEmpty() || !pathExists(outputDir)) {
-        QMessageBox::warning(this, tr("Error"), tr("Please select a valid output directory."));
+    const std::wstring outputDir = trimText(getWindowText(m_outputDirEdit));
+    if (outputDir.empty() || !pathExists(outputDir)) {
+        NativeDialogs::warning(m_hwnd, Tr::text(L"Error"), Tr::text(L"Please select a valid output directory."));
         return;
     }
 
-    const QString fileName = m_outputFileNameEdit->text().trimmed();
-    if (fileName.isEmpty()) {
-        QMessageBox::warning(this, tr("Error"), tr("Please enter an output filename."));
+    const std::wstring fileName = trimText(getWindowText(m_outputFileNameEdit));
+    if (fileName.empty()) {
+        NativeDialogs::warning(m_hwnd, Tr::text(L"Error"), Tr::text(L"Please enter an output filename."));
         return;
     }
 
+    const LRESULT selection = SendMessageW(m_modeCombo, CB_GETCURSEL, 0, 0);
     const Y_flib::CompressionMode mode =
-        static_cast<Y_flib::CompressionMode>(m_compressModeCombo->currentData().toInt());
+        selection >= 0
+            ? static_cast<Y_flib::CompressionMode>(
+                  static_cast<int>(SendMessageW(m_modeCombo, CB_GETITEMDATA, static_cast<WPARAM>(selection), 0)))
+            : Y_flib::CompressionMode::HuffmanOnly;
 
-    QString password;
-    if (Y_flib::StrategyFactory::hasEncryption(mode)) {
-        password = m_passwordEdit->text();
-        if (password.isEmpty()) {
-            QMessageBox::warning(this, tr("Error"), tr("Please enter a password for encrypted mode."));
-            return;
+    const std::wstring password = getWindowText(m_passwordEdit);
+    if (Y_flib::StrategyFactory::hasEncryption(mode) && password.empty()) {
+        NativeDialogs::warning(m_hwnd, Tr::text(L"Error"),
+                               Tr::text(L"Please enter a password for encrypted mode."));
+        return;
+    }
+
+    std::vector<std::string> files;
+    files.reserve(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        const int length = static_cast<int>(SendMessageW(m_fileList, LB_GETTEXTLEN, static_cast<WPARAM>(i), 0));
+        if (length <= 0) {
+            continue;
         }
+        std::wstring item(static_cast<size_t>(length) + 1, L'\0');
+        SendMessageW(m_fileList, LB_GETTEXT, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(item.data()));
+        item.resize(static_cast<size_t>(length));
+        files.push_back(toUtf8(item));
     }
 
-    QStringList files;
-    for (int i = 0; i < m_fileListWidget->count(); ++i) {
-        files.append(m_fileListWidget->item(i)->text());
-    }
-
+    // 进入处理中状态：锁定模式下拉、重置进度与日志，并禁用起始按钮（自绘阶段读取标志）。
     m_isProcessing = true;
-    m_tabWidget->setCurrentIndex(0);
-    m_tabWidget->setTabEnabled(1, false);
-    m_startCompressBtn->setEnabled(false);
-    m_startDecompressBtn->setEnabled(false);
-    m_startCompressBtn->setText(tr("Processing..."));
-    m_compressModeCombo->setEnabled(false);
-    m_compressProgressBar->setValue(0);
-    m_compressProgressLabel->setText(tr("Overall: 0%"));
-    m_compressCurrentFileLabel->setText(tr("Initializing..."));
-    m_compressLogEdit->clear();
-    m_compressLogEdit->append(tr("Starting compression..."));
+    EnableWindow(m_modeCombo, FALSE);
+    m_compressProgress = 0;
+    m_compressProgressText = Tr::text(L"Overall: 0%");
+    m_compressCurrentFileText = Tr::text(L"Initializing...");
+    m_compressLogLines.clear();
+    setLogText(m_compressLogEdit, m_compressLogLines);
+    appendLogLine(m_compressLogLines, m_compressLogEdit, Tr::text(L"Starting compression..."));
+    InvalidateRect(m_hwnd, nullptr, FALSE);
 
-    m_workerThread = new QThread();
-    m_worker = new CompressionWorker();
-    m_worker->setCompressionParams(files, outputDir, fileName, password, mode);
-    m_worker->moveToThread(m_workerThread);
-
-    connect(m_workerThread, &QThread::started, m_worker, &CompressionWorker::doCompression);
-    connect(m_worker, &CompressionWorker::detailedProgress, this, &MainWindow::onCompressionDetailedProgress);
-    connect(m_worker, &CompressionWorker::finished, this, &MainWindow::onCompressionFinished);
-
-    m_workerThread->start();
-}
-
-void MainWindow::onCompressionDetailedProgress(const QString &filename, double fileProgress, double overallProgress, const QString &status)
-{
-    const int overallInt = static_cast<int>(overallProgress);
-    const int fileInt = static_cast<int>(fileProgress);
-
-    m_compressProgressBar->setValue(overallInt);
-    m_compressProgressLabel->setText(tr("Overall: %1% | Current file: %2%").arg(overallInt).arg(fileInt));
-
-    if (!filename.isEmpty()) {
-        const QString displayText = tr("Processing: %1").arg(elideText(filename, 250));
-        m_compressCurrentFileLabel->setText(displayText);
-
-        QTextDocument *doc = m_compressLogEdit->document();
-        if (doc->lineCount() > 500) {
-            QTextCursor cursor(doc);
-            cursor.movePosition(QTextCursor::End);
-            cursor.movePosition(QTextCursor::Start, QTextCursor::KeepAnchor);
-            cursor.movePosition(QTextCursor::Up, QTextCursor::KeepAnchor, 500);
-            cursor.removeSelectedText();
-        }
-
-        m_compressLogEdit->append(tr("[%1%] %2 - %3 (%4%)")
-            .arg(overallInt, 3)
-            .arg(status)
-            .arg(filename)
-            .arg(fileInt, 3));
-        return;
+    const std::string outputDirUtf8 = toUtf8(outputDir);
+    const std::string fileNameUtf8 = toUtf8(fileName);
+    const std::string passwordUtf8 = toUtf8(password);
+    // 启动工作线程；配置回调把捕获的参数写入工作对象，随后在线程内执行。
+    if (!startWorkerThread(true, [this, files = std::move(files), outputDirUtf8, fileNameUtf8, passwordUtf8, mode](
+                                     CompressionWorker &worker) {
+            worker.setCompressionParams(files, outputDirUtf8, fileNameUtf8, passwordUtf8, mode);
+        })) {
+        m_isProcessing = false;
+        EnableWindow(m_modeCombo, TRUE);
+        updatePasswordState();
     }
-
-    m_compressCurrentFileLabel->setText(status);
-    m_compressLogEdit->append(tr("[%1%] %2").arg(overallInt, 3).arg(status));
 }
 
-void MainWindow::onCompressionFinished(bool success, const QString &message)
+void MainWindow::handleCompressionProgress(const UiEvent &event)
 {
-    const QString dialogMessage = localizeWorkerDialogMessage(message);
+    // 进度事件：更新百分比与当前文件标签；文件名非空时写一行详细日志，
+    // 否则把状态文本作为当前文件标签并写简短日志。
+    const int overallInt = std::clamp(static_cast<int>(event.overallProgress), 0, 100);
+    const int fileInt = std::clamp(static_cast<int>(event.fileProgress), 0, 100);
+    const std::wstring rawStatus = toWide(event.status);
+    const std::wstring status = Tr::text(rawStatus.c_str());
+    const std::wstring filename = toWide(event.filename);
 
+    m_compressProgress = overallInt;
+    m_compressProgressText =
+        Tr::format(L"Overall: %1% | Current file: %2%", {intToText(overallInt), intToText(fileInt)});
+
+    if (!filename.empty()) {
+        m_compressCurrentFileText = Tr::format(L"Processing: %1", {elideText(filename, 250)});
+        appendLogLine(m_compressLogLines, m_compressLogEdit,
+                      Tr::format(L"[%1%] %2 - %3 (%4%)",
+                                 {paddedInt(overallInt), status, filename, paddedInt(fileInt)}));
+    } else {
+        m_compressCurrentFileText = status;
+        appendLogLine(m_compressLogLines, m_compressLogEdit,
+                      Tr::format(L"[%1%] %2", {paddedInt(overallInt), status}));
+    }
+    InvalidateRect(m_hwnd, nullptr, FALSE);
+}
+
+void MainWindow::handleCompressionFinished(const UiEvent &event)
+{
+    // 结束事件：先把工作线程 join 并释放工作对象，再恢复控件状态与显示结果。
+    const std::wstring rawMessage = toWide(event.message);
+    const std::wstring dialogMessage = localizeWorkerMessage(rawMessage);
+
+    joinWorker(false);
+    m_workerKind = WorkerKind::None;
     m_isProcessing = false;
-    m_tabWidget->setTabEnabled(0, true);
-    m_tabWidget->setTabEnabled(1, true);
-    m_startCompressBtn->setEnabled(true);
-    m_startDecompressBtn->setEnabled(true);
-    m_startCompressBtn->setText(tr("Start Compression"));
-    m_compressModeCombo->setEnabled(true);
+    EnableWindow(m_modeCombo, TRUE);
+    updatePasswordState();
 
-    if (success) {
-        m_compressProgressBar->setValue(100);
-        m_compressProgressLabel->setText(tr("Overall: 100% | Completed"));
-        m_compressCurrentFileLabel->setText(tr("Completed successfully"));
-        m_compressLogEdit->append(tr("Compression completed successfully!"));
-        QMessageBox::information(this, tr("Success"), dialogMessage);
+    if (event.success) {
+        m_compressProgress = 100;
+        m_compressProgressText = Tr::text(L"Overall: 100% | Completed");
+        m_compressCurrentFileText = Tr::text(L"Completed successfully");
+        appendLogLine(m_compressLogLines, m_compressLogEdit,
+                      Tr::text(L"Compression completed successfully!"));
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+        NativeDialogs::information(m_hwnd, Tr::text(L"Success"), dialogMessage);
     } else {
-        m_compressCurrentFileLabel->setText(tr("Failed"));
-        m_compressLogEdit->append(tr("Compression failed: %1").arg(message));
-        QMessageBox::critical(this, tr("Error"), dialogMessage);
+        m_compressCurrentFileText = Tr::text(L"Failed");
+        appendLogLine(m_compressLogLines, m_compressLogEdit,
+                      Tr::format(L"Compression failed: %1", {rawMessage}));
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+        NativeDialogs::error(m_hwnd, Tr::text(L"Error"), dialogMessage);
     }
-
-    if (m_workerThread) {
-        m_workerThread->quit();
-        m_workerThread->wait();
-        delete m_workerThread;
-        m_workerThread = nullptr;
-    }
-    if (m_worker) {
-        delete m_worker;
-        m_worker = nullptr;
-    }
-}
-
-void MainWindow::updateOutputDirectory()
-{
-    const QString inputPath = primaryCompressionInputPath();
-    if (!inputPath.isEmpty()) {
-        QFileInfo fileInfo(inputPath);
-        m_outputDirEdit->setText(fileInfo.absolutePath());
-    } else {
-        m_outputDirEdit->clear();
-    }
-}
-
-void MainWindow::updateOutputFileName()
-{
-    const QString inputPath = primaryCompressionInputPath();
-    if (inputPath.isEmpty()) {
-        m_outputFileNameEdit->clear();
-        return;
-    }
-
-    m_outputFileNameEdit->setText(suggestedOutputFileName(inputPath));
-}
-
-QString MainWindow::primaryCompressionInputPath() const
-{
-    const QList<QListWidgetItem *> selectedItems = m_fileListWidget->selectedItems();
-    if (!selectedItems.isEmpty()) {
-        return selectedItems.first()->text();
-    }
-
-    if (m_fileListWidget->count() > 0) {
-        return m_fileListWidget->item(0)->text();
-    }
-
-    return {};
-}
-
-QString MainWindow::suggestedOutputFileName(const QString &inputPath) const
-{
-    const QFileInfo fileInfo(inputPath);
-    QString suggestedName;
-
-    if (fileInfo.isDir()) {
-        suggestedName = fileInfo.fileName();
-    } else {
-        suggestedName = fileInfo.completeBaseName();
-        if (suggestedName.isEmpty()) {
-            suggestedName = fileInfo.fileName();
-        }
-    }
-
-    return suggestedName.trimmed();
 }

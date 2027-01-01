@@ -1,12 +1,18 @@
 #include <windows.h>
 
-// 定义应用程序图标资源（嵌入到exe中）
-IDI_APPICON ICON "YONAGII_512x512.ico"
+// 应用程序图标资源（数值 ID 101，与 MainWindow.cpp / IconHandler.cpp 一致）
+101 ICON "YONAGII_512x512.ico"
+
+// 背景图资源（RCDATA，运行时经 GDI+ 解码）
+201 RCDATA "images/background.jpg"
+
+// 通用控件版本 6 清单
+1 24 "app.manifest"
 
 // 版本信息
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,2,1
-PRODUCTVERSION 2,2,1
+FILEVERSION 2,2,2
+PRODUCTVERSION 2,2,2
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -14,8 +20,8 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "YONAGI"
             VALUE "FileDescription", "Compressor By Yonagi (GUI)"
-            VALUE "FileVersion", "2.2.1"
-            VALUE "ProductVersion", "2.2.1"
+            VALUE "FileVersion", "2.2.2"
+            VALUE "ProductVersion", "2.2.2"
             VALUE "OriginalFilename", "SimpleFilesCompressorGUI.exe"
             VALUE "ProductName", "Compressor By Yonagi"
             VALUE "InternalName", "SFC_GUI"

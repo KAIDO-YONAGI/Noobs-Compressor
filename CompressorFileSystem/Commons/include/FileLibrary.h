@@ -7,7 +7,7 @@
 // 关于 LTO（链接时优化）：本工程 GUI 与测试构建都对自有翻译单元开启（见 BuildTest/CMakeLists.txt
 // 与 BuildTest/sfc_core.cmake）。历史上"LTO 可能把模板/内联符号错误优化掉"的顾虑在本工程
 // 实测未出现；唯一实际遇到的是归档器需换成 gcc-ar/gcc-ranlib 才能处理只含 GIMPLE 的对象文件
-// （工具链配置问题，与符号消除无关）。静态 Qt 为非 LTO 目标，不受影响。
+// （工具链配置问题，与符号消除无关）。
 #include <cstdint>
 #include <array>
 #include <vector>

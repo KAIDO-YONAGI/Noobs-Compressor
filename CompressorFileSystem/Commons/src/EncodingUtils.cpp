@@ -109,25 +109,4 @@ namespace Y_flib
         return result;
     }
 
-#if SFC_HAS_QSTRING
-    std::string EncodingUtils::qStringToUtf8(const QString &value)
-    {
-        return value.toUtf8().toStdString();
-    }
-
-    QString EncodingUtils::utf8ToQString(std::string_view utf8)
-    {
-        return QString::fromUtf8(utf8.data(), static_cast<int>(utf8.size()));
-    }
-
-    std::filesystem::path EncodingUtils::qStringToPath(const QString &value)
-    {
-        return pathFromUtf8(qStringToUtf8(value));
-    }
-
-    QString EncodingUtils::pathToQString(const std::filesystem::path &path)
-    {
-        return utf8ToQString(pathToUtf8(path));
-    }
-#endif
 } // namespace Y_flib

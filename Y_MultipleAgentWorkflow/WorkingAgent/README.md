@@ -4,6 +4,10 @@
 状态：`Active`  
 最后更新：`2026-10-26`
 
+## 维护规则
+
+本文件对应的实现、约束或规则发生变化时，按已核验事实更新相关章节，证据记录在[开发日志](../Workflow/DeveloperLog.md)。修改小标题时同步文档内目录；计数与维护周期遵循[工作流维护规则](../Workflow/Workflow_Guide.md#维护规则)。
+
 本目录存放临时的 JSON 租约标记，文件名为 `<AgentName>_<Hash>.txt`。
 只有本 README 与同目录的 `.gitignore` 纳入版本管理，标记文件一律不入库。
 

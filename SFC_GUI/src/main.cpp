@@ -1,157 +1,57 @@
-#include <QApplication>
-#include <QDir>
-#include <QFont>
-#include <QLocale>
-#include <QTranslator>
-
 #include "MainWindow.h"
+#include "Translations.h"
 
-namespace
-{
-QString normalizeLocaleName(QString localeName)
-{
-    localeName = localeName.trimmed();
-    localeName.replace('-', '_');
-    return localeName;
-}
+#include <windows.h>
+#include <commctrl.h>
+#include <objbase.h>
+#include <gdiplus.h>
 
-bool isChineseLocale(const QString &localeName)
+/*
+ * SFC_GUI 入口。
+ *
+ * 启动顺序：通用控件 -> GDI+ -> COM/ole -> 语言表 -> 主窗口与消息循环；
+ * 退出时逆序释放。GDI+ 必须在主窗口加载背景位图、字体之前启动，
+ * OleInitialize 供 IFileOpenDialog 使用。
+ */
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
 {
-    return normalizeLocaleName(localeName).startsWith(QStringLiteral("zh"), Qt::CaseInsensitive);
-}
+    // 启用标准控件与 Win95 控件类（页签、列表、组合框等与 app.manifest 的 v6 清单配合）。
+    INITCOMMONCONTROLSEX commonControls{};
+    commonControls.dwSize = sizeof(commonControls);
+    commonControls.dwICC = ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES;
+    InitCommonControlsEx(&commonControls);
 
-void appendChineseFallback(QStringList &candidates)
-{
-    const QString simplifiedChinese = QStringLiteral("zh_CN");
-    if (!candidates.contains(simplifiedChinese, Qt::CaseInsensitive))
-    {
-        candidates.append(simplifiedChinese);
+    // GDI+ 初始化失败时直接退出，界面无法创建自绘字体与背景资源。
+    Gdiplus::GdiplusStartupInput gdiplusInput;
+    ULONG_PTR gdiplusToken = 0;
+    if (Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr) != Gdiplus::Ok) {
+        return 1;
     }
 
-    const QString chineseLanguage = QStringLiteral("zh");
-    if (!candidates.contains(chineseLanguage, Qt::CaseInsensitive))
+    // COM 初始化供原生文件对话框使用；失败不阻止主窗口启动，对话框会返回空结果。
+    const HRESULT oleResult = OleInitialize(nullptr);
+    // 语言判定必须在创建窗口之前完成，窗口标题与全部控件文案依赖译文表。
+    Tr::initialize();
+
+    int exitCode = 0;
     {
-        candidates.append(chineseLanguage);
-    }
-}
-
-void appendLocaleCandidate(QStringList &candidates, const QString &localeName)
-{
-    const QString normalized = normalizeLocaleName(localeName);
-    if (normalized.isEmpty())
-    {
-        return;
-    }
-
-    if (!candidates.contains(normalized, Qt::CaseInsensitive))
-    {
-        candidates.append(normalized);
-    }
-
-    const int separatorIndex = normalized.indexOf('_');
-    if (separatorIndex > 0)
-    {
-        const QString languageOnly = normalized.left(separatorIndex);
-        if (!candidates.contains(languageOnly, Qt::CaseInsensitive))
-        {
-            candidates.append(languageOnly);
-        }
-    }
-}
-
-QStringList preferredLocales()
-{
-    QStringList locales;
-
-    const QString languageOverride = normalizeLocaleName(qEnvironmentVariable("SFC_GUI_LANGUAGE"));
-    if (!languageOverride.isEmpty() && languageOverride.compare("system", Qt::CaseInsensitive) != 0)
-    {
-        if (!isChineseLocale(languageOverride))
-        {
-            return locales;
-        }
-
-        appendLocaleCandidate(locales, languageOverride);
-
-        const QLocale overrideLocale(languageOverride);
-        for (const QString &uiLanguage : overrideLocale.uiLanguages())
-        {
-            appendLocaleCandidate(locales, uiLanguage);
-        }
-        appendLocaleCandidate(locales, overrideLocale.name());
-        appendChineseFallback(locales);
-    }
-    else
-    {
-        const QLocale systemLocale = QLocale::system();
-        bool hasChinesePreference = false;
-
-        for (const QString &uiLanguage : systemLocale.uiLanguages())
-        {
-            hasChinesePreference = hasChinesePreference || isChineseLocale(uiLanguage);
-            appendLocaleCandidate(locales, uiLanguage);
-        }
-        hasChinesePreference = hasChinesePreference || isChineseLocale(systemLocale.name());
-
-        if (!hasChinesePreference)
-        {
-            return {};
-        }
-
-        appendLocaleCandidate(locales, systemLocale.name());
-        appendChineseFallback(locales);
-    }
-
-    return locales;
-}
-
-bool loadApplicationTranslator(QApplication &app, QTranslator &translator)
-{
-    const QString translationsDir = QDir(QCoreApplication::applicationDirPath()).filePath("translations");
-    const QString translationBaseName = QStringLiteral("SimpleFilesCompressorGUI");
-
-    for (const QString &localeName : preferredLocales())
-    {
-        const QString fileBaseName = translationBaseName + "_" + localeName;
-        if (translator.load(fileBaseName, translationsDir) ||
-            translator.load(QStringLiteral(":/i18n/%1.qm").arg(fileBaseName)))
-        {
-            app.installTranslator(&translator);
-            return true;
+        MainWindow window(hInstance);
+        if (!window.create(nCmdShow)) {
+            exitCode = 1;
+        } else {
+            MSG message{};
+            // 标准消息循环：窗口关闭时 PostQuitMessage 使 GetMessage 返回 0。
+            while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+            exitCode = static_cast<int>(message.wParam);
         }
     }
 
-    return false;
-}
-} // namespace
-
-int main(int argc, char *argv[])
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-    QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
-#endif
-
-    QApplication app(argc, argv);
-    QTranslator appTranslator;
-
-    const bool isChineseUi = loadApplicationTranslator(app, appTranslator);
-
-    app.setApplicationName("Compressor By Yonagi");
-    app.setApplicationDisplayName(QCoreApplication::translate("MainWindow", "Compressor By Yonagi"));
-    app.setApplicationVersion("2.2.1");
-    app.setOrganizationName("YONAGI");
-
-    QFont font = app.font();
-    if (!isChineseUi) {
-        font.setFamily(QStringLiteral("Segoe UI"));
+    if (SUCCEEDED(oleResult)) {
+        OleUninitialize();
     }
-    font.setStyleStrategy(QFont::PreferAntialias);
-    font.setHintingPreference(QFont::PreferFullHinting);
-    app.setFont(font);
-
-    MainWindow window;
-    window.show();
-
-    return app.exec();
+    Gdiplus::GdiplusShutdown(gdiplusToken);
+    return exitCode;
 }
