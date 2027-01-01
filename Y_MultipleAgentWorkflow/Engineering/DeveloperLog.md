@@ -1,5 +1,9 @@
 # Engineering 开发日志
 
+## 维护规则
+
+按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
+
 记录已完成任务的证据、受影响的文件与资源、验证结果、结论，以及维护计数的变化。
 
 ## 2026-10-26：权威文档建立
@@ -8,3 +12,10 @@
 - 关键文件/资源：`Engineering/工程实践.md`
 - 验证证据：文档先逐条核对代码，再由独立核验 Agent 与源码对抗比对后定点修正。
 - 维护计数：`0/5`（初始化不计入）。
+
+## 2027-01-01：GUI 改用原生 Win32 与无 Qt 构建
+
+- 任务：移除 GUI 的 Qt 依赖，更新 CMake 构建、资源编译与验证口径。
+- 关键文件/资源：`BuildTest/CMakeLists.txt`、`SFC_GUI/app.rc`、`SFC_GUI/app.manifest`、`CompressorFileSystem/Commons/include/EncodingUtils.h`、`CompressorFileSystem/Commons/src/EncodingUtils.cpp`、`Y_MultipleAgentWorkflow/Workflow/Project_Validation_Guide.md`。
+- 验证证据：`cmake -S BuildTest -B BuildTest/build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release` 配置与构建成功，产物 `BuildTest/bin/SFC/SimpleFilesCompressorGUI.exe` 为 2,071,040 字节（版本 2.2.2）；`cmake -S BuildTest/tests -B BuildTest/tests/build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release` 配置、构建、`ctest` 10/10 通过。背景图压缩至 300,694 字节；界面在 96 DPI 与 175% 缩放（168 DPI）下通过主机自动化验证。
+- 维护计数：`0/5 → 1/5`。

@@ -1,24 +1,90 @@
 #include "CompressionWorker.h"
 
+#include "../CompressorFileSystem/Commons/include/EncodingUtils.h"
+
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
-#include <vector>
 
 using Y_flib::EncodingUtils;
 using Y_flib::HeaderWriter;
 
-/**
- * @brief 进度信号节流：判断 currentProgress 是否应当发给界面
+/*
+ * CompressionWorker 实现。
  *
- * 满足任一条件即放行并刷新节流基准：
- * 1. 距上次发送 >= PROGRESS_INTERVAL_MS —— 进度长时间不动时也能定期刷新状态文本；
- * 2. 进度增幅 >= PROGRESS_DELTA —— 大文件快速推进时按幅度刷新；
- * 3. 进度 >= 100% —— 收尾必发，保证界面能落到 100%。
+ * 工作对象在界面线程配置参数与回调，随后由界面创建的 std::thread 调用任务入口。
+ * 任务入口通过进度回调上报百分比/状态，通过结束回调恰好上报一次结果；回调内
+ * 不得访问窗口或控件，由界面层转换后投递窗口消息。所有路径参数与结果均为
+ * UTF-8，进入 std::filesystem 前经 EncodingUtils::pathFromUtf8() 转换。
  */
+namespace
+{
+// 仅按 ASCII 大小写比较后缀，用于检查 .sy 扩展名。
+bool endsWithIgnoreCase(std::string value, const char *suffix)
+{
+    const size_t suffixLength = std::strlen(suffix);
+    if (value.size() < suffixLength) {
+        return false;
+    }
+    const size_t offset = value.size() - suffixLength;
+    for (size_t i = 0; i < suffixLength; ++i) {
+        char ch = value[offset + i];
+        if (ch >= 'A' && ch <= 'Z') {
+            ch = static_cast<char>(ch - 'A' + 'a');
+        }
+        if (ch != suffix[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+}
+
+void CompressionWorker::setCallbacks(ProgressCallback progressCallback, FinishedCallback finishedCallback)
+{
+    // 回调在启动工作线程前设置，工作线程启动后不再修改。
+    m_progressCallback = std::move(progressCallback);
+    m_finishedCallback = std::move(finishedCallback);
+}
+
+void CompressionWorker::requestStop()
+{
+    // 可在任意线程调用；工作线程在检查点与进度回调中轮询该标记。
+    m_stopRequested.store(true);
+}
+
+bool CompressionWorker::isStopRequested() const
+{
+    return m_stopRequested.load();
+}
+
+void CompressionWorker::resetStopFlag()
+{
+    // 每次任务开始时清除上次取消标记，并重置进度节流的时间/进度基准。
+    m_stopRequested.store(false);
+    m_lastProgressTime = std::chrono::steady_clock::now();
+    m_lastEmittedProgress = -1.0;
+}
+
+void CompressionWorker::emitProgress(const std::string &filename, double fileProgress,
+                                     double overallProgress, const std::string &status)
+{
+    if (m_progressCallback) {
+        m_progressCallback(Progress{filename, fileProgress, overallProgress, status});
+    }
+}
+
+void CompressionWorker::emitFinished(bool success, const std::string &message)
+{
+    if (m_finishedCallback) {
+        m_finishedCallback(success, message);
+    }
+}
+
 bool CompressionWorker::shouldEmitProgress(double currentProgress)
 {
+    // 三个放行条件：时间间隔、进度增量或达到结束点；放行时同步更新基准。
     const auto now = std::chrono::steady_clock::now();
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_lastProgressTime).count();
 
@@ -26,8 +92,7 @@ bool CompressionWorker::shouldEmitProgress(double currentProgress)
                             (currentProgress - m_lastEmittedProgress >= PROGRESS_DELTA) ||
                             (currentProgress >= 100.0);
 
-    if (shouldEmit)
-    {
+    if (shouldEmit) {
         m_lastProgressTime = now;
         m_lastEmittedProgress = currentProgress;
     }
@@ -35,17 +100,10 @@ bool CompressionWorker::shouldEmitProgress(double currentProgress)
     return shouldEmit;
 }
 
-CompressionWorker::CompressionWorker(QObject *parent)
-    : QObject(parent)
-{
-}
-
-CompressionWorker::~CompressionWorker() = default;
-
-void CompressionWorker::setCompressionParams(const QStringList &files,
-                                             const QString &outputDir,
-                                             const QString &fileName,
-                                             const QString &password,
+void CompressionWorker::setCompressionParams(const std::vector<std::string> &files,
+                                             const std::string &outputDir,
+                                             const std::string &fileName,
+                                             const std::string &password,
                                              Y_flib::CompressionMode mode)
 {
     m_filesToCompress = files;
@@ -55,291 +113,203 @@ void CompressionWorker::setCompressionParams(const QStringList &files,
     m_mode = mode;
 }
 
-void CompressionWorker::setDecompressionParams(const QString &inputFile,
-                                               const QString &outputDir,
-                                               const QString &password)
+void CompressionWorker::setDecompressionParams(const std::string &inputFile,
+                                               const std::string &outputDir,
+                                               const std::string &password)
 {
     m_decompressInputFile = inputFile;
     m_decompressOutputDir = outputDir;
     m_decompressPassword = password;
 }
 
-/**
- * @brief 校验压缩参数：逐个确认待压缩文件存在，并确认输出目录有效
- *
- * 任一项不通过都会发出 finished(false, 原因) 并返回 false，调用方据此直接结束任务。
- * 路径统一经 EncodingUtils::qStringToPath 转换；非法路径（含非法字符等）
- * 会以 std::filesystem 异常抛出，这里统一按“路径无效”上报。
- */
 bool CompressionWorker::validateCompressionParams()
 {
-    for (const QString &file : m_filesToCompress)
-    {
-        try
-        {
-            if (!std::filesystem::exists(EncodingUtils::qStringToPath(file)))
-            {
-                emit finished(false, QStringLiteral("File not found: %1").arg(file));
+    // 逐个检查输入路径是否存在，再确认输出目录是有效目录。
+    for (const std::string &file : m_filesToCompress) {
+        try {
+            if (!std::filesystem::exists(EncodingUtils::pathFromUtf8(file))) {
+                emitFinished(false, "File not found: " + file);
                 return false;
             }
-        }
-        catch (...)
-        {
-            emit finished(false, QStringLiteral("Invalid path: %1").arg(file));
+        } catch (...) {
+            emitFinished(false, "Invalid path: " + file);
             return false;
         }
     }
 
-    try
-    {
-        const std::filesystem::path outputPath = EncodingUtils::qStringToPath(m_outputDir);
-        if (!std::filesystem::is_directory(outputPath))
-        {
-            emit finished(false, QStringLiteral("Output directory not found: %1").arg(m_outputDir));
+    try {
+        const std::filesystem::path outputPath = EncodingUtils::pathFromUtf8(m_outputDir);
+        if (!std::filesystem::is_directory(outputPath)) {
+            emitFinished(false, "Output directory not found: " + m_outputDir);
             return false;
         }
-    }
-    catch (...)
-    {
-        emit finished(false, QStringLiteral("Invalid output directory: %1").arg(m_outputDir));
+    } catch (...) {
+        emitFinished(false, "Invalid output directory: " + m_outputDir);
         return false;
     }
 
     return true;
 }
 
-/**
- * @brief 校验解压参数：确认压缩包存在且扩展名为 .sy
- * @return 通过返回 true；否则发出 finished(false, 原因) 并返回 false
- */
 bool CompressionWorker::validateDecompressionParams()
 {
-    try
-    {
-        if (!std::filesystem::exists(EncodingUtils::qStringToPath(m_decompressInputFile)))
-        {
-            emit finished(false, QStringLiteral("Archive file not found: %1").arg(m_decompressInputFile));
+    // 检查归档文件存在并以 .sy 结尾；后缀判断不区分大小写。
+    try {
+        if (!std::filesystem::exists(EncodingUtils::pathFromUtf8(m_decompressInputFile))) {
+            emitFinished(false, "Archive file not found: " + m_decompressInputFile);
             return false;
         }
-    }
-    catch (...)
-    {
-        emit finished(false, QStringLiteral("Invalid archive path: %1").arg(m_decompressInputFile));
+    } catch (...) {
+        emitFinished(false, "Invalid archive path: " + m_decompressInputFile);
         return false;
     }
 
-    if (!m_decompressInputFile.toLower().endsWith(".sy"))
-    {
-        emit finished(false, QStringLiteral("Only .sy files can be decompressed"));
+    if (!endsWithIgnoreCase(m_decompressInputFile, ".sy")) {
+        emitFinished(false, "Only .sy files can be decompressed");
         return false;
     }
 
     return true;
 }
 
-/**
- * @brief 压缩任务主流程（槽函数，在工作线程中执行）
- *
- * 流程：复位取消标记 -> 参数校验 -> 整理输出路径（统一 UTF-8）->
- *       按模式创建加密/压缩策略模块 -> 写归档文件头 -> 压缩主循环 ->
- *       尝试关联图标 -> 发出 finished(true)。
- *
- * 取消机制：各阶段间隙检查取消标记；主循环内的取消通过进度回调抛出
- * std::runtime_error("Operation cancelled by user") 使循环展开，外层
- * 按该约定文本识别“用户取消”，与真实失败分开汇报。
- *
- * 进度刻度：主循环把库层的 overallProgress(0~100) 线性映射到 20~95；
- * 校验/建模块/写头等前置阶段占用 0~20，收尾占 95~100。
- */
 void CompressionWorker::doCompression()
 {
+    // 阶段 1：参数校验与准备，检查点进度依次为 0/5/10/15/20。
     resetStopFlag();
-    emit detailedProgress("", 0.0, 0.0, tr("Validating parameters..."));
+    emitProgress("", 0.0, 0.0, "Validating parameters...");
 
-    if (!validateCompressionParams())
-    {
+    if (!validateCompressionParams()) {
         return;
     }
 
-    try
-    {
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Compression cancelled by user"));
+    try {
+        if (isStopRequested()) {
+            emitFinished(false, "Compression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 5.0, tr("Preparing files..."));
+        emitProgress("", 0.0, 5.0, "Preparing files...");
 
-        // 库层接口统一吃 UTF-8 路径，这里做一次批量转换
-        std::vector<std::string> filePathToScan;
-        filePathToScan.reserve(static_cast<size_t>(m_filesToCompress.size()));
-        for (const QString &file : m_filesToCompress)
-        {
-            filePathToScan.push_back(EncodingUtils::qStringToUtf8(file));
-        }
+        std::vector<std::string> filePathToScan = m_filesToCompress;
 
-        // 用户填的包名允许带 .sy 后缀，这里统一剥掉，落盘时再补回
-        std::string outputFileName = EncodingUtils::qStringToUtf8(m_outputFileName);
-        if (outputFileName.size() > 3 && outputFileName.substr(outputFileName.size() - 3) == ".sy")
-        {
+        // 允许调用方传入带 .sy 的文件名；核心层会自行补 .sy 扩展名。
+        std::string outputFileName = m_outputFileName;
+        if (outputFileName.size() > 3 && outputFileName.substr(outputFileName.size() - 3) == ".sy") {
             outputFileName.erase(outputFileName.size() - 3);
         }
 
         const std::filesystem::path compressionFilePath =
-            EncodingUtils::qStringToPath(m_outputDir) / EncodingUtils::pathFromUtf8(outputFileName + ".sy");
-        std::string compressionFilePathUtf8 = EncodingUtils::pathToUtf8(compressionFilePath);
-        // 归档内部的逻辑根目录名（去掉后缀的包名），解压时以此为根还原
+            EncodingUtils::pathFromUtf8(m_outputDir) / EncodingUtils::pathFromUtf8(outputFileName + ".sy");
+        const std::string compressionFilePathUtf8 = EncodingUtils::pathToUtf8(compressionFilePath);
         const std::string logicalRoot = outputFileName;
 
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Compression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Compression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 10.0, tr("Creating strategy modules..."));
+        emitProgress("", 0.0, 10.0, "Creating strategy modules...");
 
-        // 模块组装下沉进流水线：工人/读线程各自按 (mode, password) 制造私有模块，
-        // 此处不再创建共享实例
-
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Compression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Compression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 15.0, tr("Writing file header..."));
+        emitProgress("", 0.0, 15.0, "Writing file header...");
 
-        // 先写归档头：记录文件清单、逻辑根目录与所用策略，解压端据此还原
+        // 阶段 2：写入归档文件头与目录信息。
         HeaderWriter headerWriter;
         headerWriter.headerWriter(filePathToScan, compressionFilePathUtf8, logicalRoot, m_mode);
 
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Compression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Compression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 20.0, tr("Starting compression..."));
+        emitProgress("", 0.0, 20.0, "Starting compression...");
 
+        // 阶段 3：运行压缩流水线，把核心的 0~100 主进度映射到界面 20~95。
         CompressionLoop compressor(compressionFilePathUtf8);
         compressor.setProgressCallback([this](const std::string &filename,
                                               double fileProgress,
                                               double overallProgress,
                                               const std::string &status) {
-            if (isStopRequested())
-            {
-                // 以异常方式从主循环中跳出，是主循环阶段唯一的取消通道
+            if (isStopRequested()) {
                 throw std::runtime_error("Operation cancelled by user");
             }
 
-            // 库层进度 0~100 线性映射到任务刻度 20~95
             const double mappedProgress = 20.0 + overallProgress * 0.75;
-            if (shouldEmitProgress(mappedProgress))
-            {
-                emit detailedProgress(EncodingUtils::utf8ToQString(filename),
-                                      fileProgress,
-                                      mappedProgress,
-                                      EncodingUtils::utf8ToQString(status));
+            if (shouldEmitProgress(mappedProgress)) {
+                emitProgress(filename, fileProgress, mappedProgress, status);
             }
         });
-        compressor.compressionLoop(filePathToScan, m_mode, EncodingUtils::qStringToUtf8(m_password));
+        compressor.compressionLoop(filePathToScan, m_mode, m_password);
 
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Compression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Compression cancelled by user");
             return;
         }
 
-        // 给 .sy 文件关联图标属于增值步骤，失败不影响压缩结果，静默忽略
-        try
-        {
+        // 阶段 4：为生成的 .sy 文件注册关联图标；失败不影响压缩结果。
+        try {
             IconHandler::AssociateIconToSyFile(compressionFilePathUtf8, "");
-        }
-        catch (...)
-        {
+        } catch (...) {
         }
 
-        emit detailedProgress("", 100.0, 100.0, tr("Completed"));
-        emit finished(true, QStringLiteral("Compression successful!\nOutput file: %1")
-                                 .arg(EncodingUtils::pathToQString(compressionFilePath)));
-    }
-    catch (const std::exception &e)
-    {
-        // 按约定文本识别“用户取消”，避免被当作错误上报
-        if (std::string(e.what()) == "Operation cancelled by user")
-        {
-            emit finished(false, QStringLiteral("Compression cancelled by user"));
+        emitProgress("", 100.0, 100.0, "Completed");
+        emitFinished(true, "Compression successful!\nOutput file: " +
+                               EncodingUtils::pathToUtf8(compressionFilePath));
+    } catch (const std::exception &e) {
+        // 进度回调以约定文本抛出取消异常，与真实异常区分后返回不同的结束文案。
+        if (std::string(e.what()) == "Operation cancelled by user") {
+            emitFinished(false, "Compression cancelled by user");
+        } else {
+            emitFinished(false, "Compression failed: " + std::string(e.what()));
         }
-        else
-        {
-            emit finished(false, QStringLiteral("Compression failed: %1")
-                                     .arg(EncodingUtils::utf8ToQString(e.what())));
-        }
-    }
-    catch (...)
-    {
-        emit finished(false, QStringLiteral("Compression failed due to unknown error"));
+    } catch (...) {
+        emitFinished(false, "Compression failed due to unknown error");
     }
 }
 
-/**
- * @brief 解压任务主流程（槽函数，在工作线程中执行）
- *
- * 流程：复位取消标记 -> 参数校验 -> 读归档头并校验魔数 ->
- *       依头部 strategy 字段探测压缩模式 -> 加密包缺口令则提前终止 ->
- *       创建策略模块 -> 解压主循环 -> 发出 finished(true)。
- *
- * 与压缩不同：压缩模式不由外部传入，而是从归档头部探测得到，
- * 因此解压无需用户选择算法；主循环进度映射到 15~95（读头/建模块
- * 等前置阶段占用 0~15），收尾占 95~100。
- */
 void CompressionWorker::doDecompression()
 {
+    // 阶段 1：参数校验并读取归档头，检查点进度为 0/5/8。
     resetStopFlag();
-    emit detailedProgress("", 0.0, 0.0, tr("Validating parameters..."));
+    emitProgress("", 0.0, 0.0, "Validating parameters...");
 
-    if (!validateDecompressionParams())
-    {
+    if (!validateDecompressionParams()) {
         return;
     }
 
-    try
-    {
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Decompression cancelled by user"));
+    try {
+        if (isStopRequested()) {
+            emitFinished(false, "Decompression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 5.0, tr("Preparing decryption..."));
+        emitProgress("", 0.0, 5.0, "Preparing decryption...");
 
-        // 解压端同样统一转 UTF-8 后再交给库层
-        const std::filesystem::path inputFilePath = EncodingUtils::qStringToPath(m_decompressInputFile);
-        const std::filesystem::path outputDirectoryPath = EncodingUtils::qStringToPath(m_decompressOutputDir);
+        const std::filesystem::path inputFilePath = EncodingUtils::pathFromUtf8(m_decompressInputFile);
+        const std::filesystem::path outputDirectoryPath = EncodingUtils::pathFromUtf8(m_decompressOutputDir);
         const std::string inputFilePathUtf8 = EncodingUtils::pathToUtf8(inputFilePath);
         const std::string outputDirectoryUtf8 = EncodingUtils::pathToUtf8(outputDirectoryPath);
 
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Decompression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Decompression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 8.0, tr("Reading archive header..."));
+        emitProgress("", 0.0, 8.0, "Reading archive header...");
 
-        // 读取定长文件头，识别归档格式与创建时采用的策略（决定是否需要口令）
-        std::ifstream probeFile(inputFilePath, std::ios::binary);
-        if (!probeFile)
-        {
+        // 只读取固定大小的文件头以取得魔数与策略字段，随后立即关闭文件。
+        std::ifstream probeFile(EncodingUtils::pathFromUtf8(inputFilePathUtf8), std::ios::binary);
+        if (!probeFile) {
             throw std::runtime_error("Failed to open archive file for header reading");
         }
 
         Y_flib::DataBlock headerBuf(Y_flib::Constants::HEADER_SIZE);
         probeFile.read(reinterpret_cast<char *>(headerBuf.data()), Y_flib::Constants::HEADER_SIZE);
-        if (!probeFile)
-        {
+        if (!probeFile) {
             throw std::runtime_error("Failed to read archive header");
         }
         probeFile.close();
@@ -347,93 +317,71 @@ void CompressionWorker::doDecompression()
         Y_flib::Header fileHeader;
         std::memcpy(&fileHeader, headerBuf.data(), sizeof(Y_flib::Header));
 
-        // 魔数不符：不是本程序生成的 .sy 文件（或文件已损坏）
         if (fileHeader.magicNum_1 != Y_flib::Constants::MAGIC_NUM ||
-            fileHeader.magicNum_2 != Y_flib::Constants::MAGIC_NUM)
-        {
+            fileHeader.magicNum_2 != Y_flib::Constants::MAGIC_NUM) {
             throw std::runtime_error("Invalid archive file format");
         }
 
-        // 从头部恢复策略模式，决定后续如何解密/解压
+        // 由文件头策略号还原模式；加密模式必须提供口令，否则直接失败。
         const Y_flib::CompressionMode detectedMode = Y_flib::StrategyFactory::idToMode(fileHeader.strategy);
 
-        // 加密包却没给口令：不进入主循环，交给界面提示用户补口令后重试
-        if (Y_flib::StrategyFactory::hasEncryption(detectedMode) && m_decompressPassword.isEmpty())
-        {
-            emit finished(false, QStringLiteral("This archive requires a password. Please enter the decryption key."));
+        if (Y_flib::StrategyFactory::hasEncryption(detectedMode) && m_decompressPassword.empty()) {
+            emitFinished(false, "This archive requires a password. Please enter the decryption key.");
             return;
         }
 
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Decompression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Decompression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 10.0, tr("Creating strategy modules..."));
+        emitProgress("", 0.0, 10.0, "Creating strategy modules...");
 
-        // 模块组装下沉进流水线：读线程/工人各自按 (mode, password) 制造私有模块，
-        // 此处不再创建共享实例
-
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Decompression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Decompression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 0.0, 15.0, tr("Starting decompression..."));
+        emitProgress("", 0.0, 15.0, "Starting decompression...");
 
+        // 阶段 2：运行解压流水线，把主进度映射到界面 15~95。
         DecompressionLoop decompressor(inputFilePathUtf8, outputDirectoryUtf8);
         decompressor.setProgressCallback([this](const std::string &filename,
                                                 double fileProgress,
                                                 double overallProgress,
                                                 const std::string &status) {
-            if (isStopRequested())
-            {
-                // 与压缩主循环相同：以异常方式从循环中跳出
+            if (isStopRequested()) {
                 throw std::runtime_error("Operation cancelled by user");
             }
 
-            // 库层进度 0~100 线性映射到任务刻度 15~95
             const double mappedProgress = 15.0 + overallProgress * 0.80;
-            if (shouldEmitProgress(mappedProgress))
-            {
-                emit detailedProgress(EncodingUtils::utf8ToQString(filename),
-                                      fileProgress,
-                                      mappedProgress,
-                                      EncodingUtils::utf8ToQString(status));
+            if (shouldEmitProgress(mappedProgress)) {
+                emitProgress(filename, fileProgress, mappedProgress, status);
             }
         });
-        decompressor.decompressionLoop(detectedMode, EncodingUtils::qStringToUtf8(m_decompressPassword));
+        decompressor.decompressionLoop(detectedMode, m_decompressPassword);
 
-        if (isStopRequested())
-        {
-            emit finished(false, tr("Decompression cancelled by user"));
+        if (isStopRequested()) {
+            emitFinished(false, "Decompression cancelled by user");
             return;
         }
 
-        emit detailedProgress("", 100.0, 100.0, tr("Completed"));
-        emit finished(true, QStringLiteral("Decompression successful!\nOutput directory: %1")
-                                 .arg(EncodingUtils::pathToQString(outputDirectoryPath)));
-    }
-    catch (const std::exception &e)
-    {
-        // 按约定文本识别“用户取消”，避免被当作错误上报
-        if (std::string(e.what()) == "Operation cancelled by user")
-        {
-            emit finished(false, QStringLiteral("Decompression cancelled by user"));
+        emitProgress("", 100.0, 100.0, "Completed");
+        emitFinished(true, "Decompression successful!\nOutput directory: " +
+                               EncodingUtils::pathToUtf8(outputDirectoryPath));
+    } catch (const std::exception &e) {
+        // 解压失败统一附加可能原因提示；取消异常单独返回取消文案。
+        if (std::string(e.what()) == "Operation cancelled by user") {
+            emitFinished(false, "Decompression cancelled by user");
+        } else {
+            emitFinished(false,
+                         "Decompression failed: " + std::string(e.what()) +
+                             "\n\nPossible reasons:\n"
+                             "1. Incorrect decryption key\n"
+                             "2. Corrupted or incompatible .sy file\n"
+                             "3. Insufficient disk space");
         }
-        else
-        {
-            emit finished(false, QStringLiteral("Decompression failed: %1\n\nPossible reasons:\n"
-                                                "1. Incorrect decryption key\n"
-                                                "2. Corrupted or incompatible .sy file\n"
-                                                "3. Insufficient disk space")
-                                     .arg(EncodingUtils::utf8ToQString(e.what())));
-        }
-    }
-    catch (...)
-    {
-        emit finished(false, QStringLiteral("Decompression failed due to unknown error"));
+    } catch (...) {
+        emitFinished(false, "Decompression failed due to unknown error");
     }
 }
