@@ -38,6 +38,5 @@
 | `WF-DOC-STANDARD` | `Documentation_Standard.md` | Active | 文档撰写规则：时态、证据、结构、禁用表述 |
 | `WF-GUIDE` | `Workflow_Guide.md` | Active | 路由、分类增殖、深度、维护计数 |
 | `WF-CONCURRENCY` | `Concurrency_Guide.md` | Active | 租约、冲突、心跳、完成释放 |
-| `WF-PROJECT-VALIDATION` | `Project_Validation_Guide.md` | Reference | 本项目构建与测试命令 |
+| `WF-PROJECT-VALIDATION` | `Project_Validation_Guide.md` | Reference | 本项目构建、测试与 Win10 虚拟机验证 |
 | `WF-CONFIG-METHOD` | `../Workflow_Configuration_Guide.md` | Active | 通用多 Agent 工作流配置方法 |
-

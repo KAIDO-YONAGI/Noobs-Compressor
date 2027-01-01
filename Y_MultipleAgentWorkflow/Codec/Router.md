@@ -25,8 +25,8 @@
 ## 并发资源
 
 - `workflow:Codec`
-- `path:CompressionModules/`
-- `path:EncryptionModules/`
+- `path:src/CompressionModules/`
+- `path:src/EncryptionModules/`
 
 ## 能力边界
 

@@ -16,7 +16,7 @@ SFC 是基于 C++20 与原生 Win32 API 的 Windows 图形化归档工具，可�
 | 四种处理模式 | Huffman 压缩、压缩加密、仅加密与仅打包，解压时自动识别归档模式 |
 | 路径与链接还原 | 支持中文路径、超长路径、Windows 符号链接与 Junction |
 | 进度与日志 | 整体和当前文件进度、处理日志以及中英文界面 |
-| 原生界面 | Win32 控件与 GDI+ 自绘面板，Per-Monitor V2 DPI 感知，单 exe 约 2 MB |
+| 原生界面 | Win32 控件与 GDI+ 自绘面板，系统 DPI 感知，单 exe 约 2 MB |
 
 ### 压缩、加密与归档格式
 
@@ -46,7 +46,7 @@ flowchart LR
 
 ## 使用入口
 
-图形界面支持添加文件与目录、设置输出位置和选择处理模式；解压时选择 `.sy` 归档，加密归档使用创建时的口令。界面语言跟随系统 UI 语言，可通过环境变量 `SFC_GUI_LANGUAGE` 设为 `zh`、`en` 或 `system` 覆盖。依赖配置、构建、运行与测试见[工程实践](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令)。
+源码统一位于 `src/`，构建与测试配置位于 `BuildTest/`。图形界面支持添加文件与目录、设置输出位置和选择处理模式；解压时选择 `.sy` 归档，加密归档使用创建时的口令。界面语言跟随系统 UI 语言，可通过环境变量 `SFC_GUI_LANGUAGE` 设为 `zh`、`en` 或 `system` 覆盖。依赖配置、构建、运行与测试见[工程实践](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令)。
 
 建议将归档解压到空目录。加密提供内容机密性，完整性与口令派生边界见[工程实践](Y_MultipleAgentWorkflow/Engineering/工程实践.md#13-威胁模型)；恢复符号链接需要开发者模式或相应权限。
 

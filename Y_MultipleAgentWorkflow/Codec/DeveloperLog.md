@@ -17,5 +17,5 @@
 
 - 任务：将空口令校验的引用从已变化的行号改为方法名，保持与原生 Win32 GUI 代码一致。
 - 关键文件/资源：`Codec/编解码内核.md`
-- 验证证据：`SFC_GUI/src/MainWindow_Compression.cpp` 的 `onStartCompressionClicked()` 在加密模式下校验口令非空。
+- 验证证据：`src/SFC_GUI/src/MainWindow_Compression.cpp` 的 `onStartCompressionClicked()` 在加密模式下校验口令非空。
 - 维护计数：`0/5`（文档同步）。

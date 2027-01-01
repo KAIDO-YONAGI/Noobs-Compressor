@@ -1,8 +1,8 @@
 SFC使用说明
 SFC User Guide
 
-适用于 Windows 10（1607 及以上）64 位。
-For Windows 10 (1607 or later), 64-bit.
+适用于 Windows 10 及以上 64 位。
+For Windows 10 or later, 64-bit.
 
 基本操作 | Basic Operations
 

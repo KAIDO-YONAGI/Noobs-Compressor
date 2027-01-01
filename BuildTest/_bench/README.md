@@ -35,15 +35,15 @@
 
 ```powershell
 $g = 'D:\qt\Tools\mingw1120_64\bin\g++.exe'
-$r = 'D:\My_Docs\Programmes\Simple Files Compressor'
+$r = 'D:\Programmes\Simple Files Compressor'
 & $g -std=c++20 -O3 -DNDEBUG -flto `
-   -I "$r/CompressionModules/Huffman/Core/include" `
-   -I "$r/CompressionModules/Huffman/Hufftype" `
-   -I "$r/BufferPool" `
-   -I "$r/CompressorFileSystem/Commons/include" `
+   -I "$r/src/CompressionModules/Huffman/Core/include" `
+   -I "$r/src/CompressionModules/Huffman/Hufftype" `
+   -I "$r/src/BufferPool" `
+   -I "$r/src/CompressorFileSystem/Commons/include" `
    "$r/BuildTest/_bench/codec_bench.cpp" `
-   "$r/CompressionModules/Huffman/Core/src/Huffman.cpp" `
-   "$r/CompressionModules/Huffman/Hufftype/HuffmanType.cpp" `
+   "$r/src/CompressionModules/Huffman/Core/src/Huffman.cpp" `
+   "$r/src/CompressionModules/Huffman/Hufftype/HuffmanType.cpp" `
    -o "$r/BuildTest/_bench/codec_bench.exe"
 ```
 

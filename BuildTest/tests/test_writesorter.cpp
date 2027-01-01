@@ -1,7 +1,7 @@
 // test_writesorter.cpp — WriteSorter 单元测试（纯手写断言，零外部依赖）
 // 覆盖：顺序到达即刷、乱序凑齐才刷、移动语义（零拷贝）、刷后接续下一段、
 //       drainAll 停刷出口不丢元素。
-#include "../../ThreadPool/WriteSorter.h"
+#include "../../src/ThreadPool/WriteSorter.h"
 
 #include <cstdint>
 #include <cstdio>

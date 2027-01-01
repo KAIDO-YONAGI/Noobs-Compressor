@@ -20,7 +20,8 @@
 #include "FileSystemUtils.h"
 #include "StrategyFactory.h"
 #include "HeaderWriter.h"
-#include "MainLoop.h"
+#include "CompressionLoop.h"
+#include "DecompressionLoop.h"
 
 #include <cstdint>
 #include <cstring>

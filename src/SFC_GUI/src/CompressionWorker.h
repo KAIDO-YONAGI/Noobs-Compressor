@@ -4,7 +4,8 @@
 #include "../CompressorFileSystem/Strategy/include/StrategyFactory.h"
 #include "../CompressorFileSystem/Commons/include/ToolClasses.h"
 #include "../IconHandler.h"
-#include "../Y_Manager/MainLoop.h"
+#include "../Y_Manager/CompressionLoop.h"
+#include "../Y_Manager/DecompressionLoop.h"
 
 #include <atomic>
 #include <chrono>

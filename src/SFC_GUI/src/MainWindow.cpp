@@ -86,10 +86,20 @@ using namespace UiText;
 
 int g_uiDpi = 96;
 
-// 把 96 DPI 基准尺寸换算为当前窗口 DPI 的像素值。
+// 把 96 DPI 基准尺寸换算为系统 DPI 的像素值。
 int S(int dip)
 {
     return MulDiv(dip, g_uiDpi, 96);
+}
+
+UINT querySystemDpi()
+{
+    const HDC screenDc = GetDC(nullptr);
+    const int dpi = screenDc ? GetDeviceCaps(screenDc, LOGPIXELSX) : 96;
+    if (screenDc) {
+        ReleaseDC(nullptr, screenDc);
+    }
+    return dpi > 0 ? static_cast<UINT>(dpi) : 96;
 }
 
 // 创建 32 位自顶向下 DIB 及其内存 DC；oldBitmap 用于销毁前恢复原选入位图。
@@ -257,7 +267,7 @@ MainWindow::~MainWindow()
 
 bool MainWindow::create(int nCmdShow)
 {
-    // 子控件与自绘逻辑使用的画刷；字体在 WM_CREATE 获取实际窗口 DPI 后再创建。
+    // 子控件与自绘逻辑使用的画刷；字体在 WM_CREATE 按系统 DPI 创建。
     m_editBrush = CreateSolidBrush(RGB(252, 253, 254));
     m_disabledBrush = CreateSolidBrush(RGB(235, 238, 242));
     m_listBrush = CreateSolidBrush(RGB(255, 255, 255));
@@ -276,7 +286,7 @@ bool MainWindow::create(int nCmdShow)
     windowClass.lpszClassName = windowClassName();
     RegisterClassExW(&windowClass);
 
-    // 先以 96 DPI 基准尺寸创建窗口；WM_CREATE 会按窗口所在显示器 DPI 重新计算
+    // 先以 96 DPI 基准尺寸创建窗口；WM_CREATE 会按系统 DPI 重新计算
     // 客户区与边框尺寸并居中到工作区。
     RECT windowRect{0, 0, 720, 450};
     const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
@@ -304,43 +314,22 @@ bool MainWindow::create(int nCmdShow)
     return true;
 }
 
-void MainWindow::createFonts(UINT dpi)
+void MainWindow::createFonts()
 {
-    // 先释放旧字体。调用方随后必须通过 applyFontsToControls() 把新字体
-    // 重新发送给子控件，避免子控件继续引用已删除的 HFONT。
-    if (m_textFont) {
-        delete m_textFont;
-        m_textFont = nullptr;
-    }
-    if (m_textFontBold) {
-        delete m_textFontBold;
-        m_textFontBold = nullptr;
-    }
-    const HFONT oldFont = m_font;
-    const HFONT oldBoldFont = m_fontBold;
-    m_font = nullptr;
-    m_fontBold = nullptr;
-
     NONCLIENTMETRICSW metrics{};
     metrics.cbSize = sizeof(metrics);
-    // SystemParametersInfoForDpi 按目标 DPI 返回缩放后的消息字体；
-    // 旧系统不支持时退化为 12 像素基准字体。
-    if (!SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)) {
+    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
         metrics = {};
-        metrics.cbSize = sizeof(metrics);
-        if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
-            metrics = {};
-            wcscpy(metrics.lfMessageFont.lfFaceName, L"Segoe UI");
-        }
-        metrics.lfMessageFont.lfHeight = -MulDiv(12, static_cast<int>(dpi), 96);
+        wcscpy(metrics.lfMessageFont.lfFaceName, L"Segoe UI");
+        metrics.lfMessageFont.lfHeight = -MulDiv(12, g_uiDpi, 96);
     }
 
-    m_logFont = metrics.lfMessageFont;
-    m_logFont.lfQuality = CLEARTYPE_QUALITY;
-    m_logFontBold = m_logFont;
-    m_logFontBold.lfWeight = FW_BOLD;
-    m_font = CreateFontIndirectW(&m_logFont);
-    m_fontBold = CreateFontIndirectW(&m_logFontBold);
+    LOGFONTW logFont = metrics.lfMessageFont;
+    logFont.lfQuality = CLEARTYPE_QUALITY;
+    LOGFONTW logFontBold = logFont;
+    logFontBold.lfWeight = FW_BOLD;
+    m_font = CreateFontIndirectW(&logFont);
+    m_fontBold = CreateFontIndirectW(&logFontBold);
     if (!m_font) {
         m_font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
     }
@@ -364,34 +353,6 @@ void MainWindow::createFonts(UINT dpi)
         }
     }
 
-    const HGDIOBJ stockFont = GetStockObject(DEFAULT_GUI_FONT);
-    if (oldFont && oldFont != stockFont) {
-        DeleteObject(oldFont);
-    }
-    if (oldBoldFont && oldBoldFont != oldFont && oldBoldFont != stockFont) {
-        DeleteObject(oldBoldFont);
-    }
-}
-
-void MainWindow::applyFontsToControls()
-{
-    // DPI 变化后把新字体与对应边距同步给全部原生子控件。
-    const HWND controls[] = {
-        m_fileList, m_outputDirEdit, m_outputFileNameEdit, m_passwordEdit, m_modeCombo, m_compressLogEdit,
-        m_archiveEdit, m_decompressOutputDirEdit, m_subfolderEdit, m_decompressPasswordEdit, m_decompressLogEdit
-    };
-    for (HWND control : controls) {
-        if (control) {
-            SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(m_font), TRUE);
-            if (control == m_compressLogEdit || control == m_decompressLogEdit) {
-                SendMessageW(control, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
-                             MAKELPARAM(S(6), S(6)));
-            } else if (control != m_fileList && control != m_modeCombo) {
-                SendMessageW(control, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
-                             MAKELPARAM(S(5), S(5)));
-            }
-        }
-    }
 }
 
 bool MainWindow::loadBackgroundImage()
@@ -1310,16 +1271,15 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message) {
     case WM_CREATE: {
-        // 窗口创建完成后按所在显示器 DPI 创建字体，并按 720×450 DIP 换算
+        // 窗口创建完成后按系统 DPI 创建字体，并按 720×450 DIP 换算
         // 边框尺寸后在工作区居中。
-        const UINT windowDpi = GetDpiForWindow(m_hwnd);
-        m_dpi = windowDpi > 0 ? windowDpi : 96;
+        m_dpi = querySystemDpi();
         g_uiDpi = static_cast<int>(m_dpi);
-        createFonts(m_dpi);
+        createFonts();
 
         RECT windowRect{0, 0, MulDiv(720, static_cast<int>(m_dpi), 96), MulDiv(450, static_cast<int>(m_dpi), 96)};
         const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
-        AdjustWindowRectExForDpi(&windowRect, style, FALSE, 0, m_dpi);
+        AdjustWindowRectEx(&windowRect, style, FALSE, 0);
         const int targetWidth = windowRect.right - windowRect.left;
         const int targetHeight = windowRect.bottom - windowRect.top;
         MONITORINFO monitorInfo{};
@@ -1342,26 +1302,6 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         updateLayout();
         return 0;
     }
-    case WM_DPICHANGED: {
-        // 跨显示器 DPI 变化：重建两种字体、重发 WM_SETFONT，再按系统建议矩形
-        // 调整窗口大小，布局与背景缓存随之刷新。
-        const UINT newDpi = HIWORD(wParam);
-        if (newDpi > 0 && newDpi != m_dpi) {
-            m_dpi = newDpi;
-            g_uiDpi = static_cast<int>(m_dpi);
-            createFonts(newDpi);
-            applyFontsToControls();
-        }
-        const RECT *suggested = reinterpret_cast<const RECT *>(lParam);
-        if (suggested) {
-            SetWindowPos(m_hwnd, nullptr, suggested->left, suggested->top,
-                         suggested->right - suggested->left, suggested->bottom - suggested->top,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-        updateLayout();
-        InvalidateRect(m_hwnd, nullptr, FALSE);
-        return 0;
-    }
     case WM_SIZE: {
         // 客户区尺寸变化时重建离屏画布并重算控件位置。
         const int width = LOWORD(lParam);
@@ -1374,7 +1314,7 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         return 0;
     }
     case WM_GETMINMAXINFO: {
-        // 最小窗口尺寸 600×400 DIP，随当前 DPI 缩放。
+        // 最小窗口尺寸 600×400 DIP，随系统 DPI 缩放。
         auto *info = reinterpret_cast<MINMAXINFO *>(lParam);
         if (info) {
             const int dpi = m_dpi ? static_cast<int>(m_dpi) : 96;

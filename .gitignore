@@ -35,8 +35,8 @@ src/main.cpp
 *.ps1
 *.bat
 !Y_MultipleAgentWorkflow/Workflow/Scripts/*.ps1
+!BuildTest/vm/guest_smoke.ps1
 
 # codegraph index data
 .codegraph/
-
 

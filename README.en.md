@@ -16,7 +16,7 @@ A shared pipeline combines codecs, block-based concurrency and filesystem handli
 | Four processing modes | Huffman compression, compression with encryption, encryption only and packing only; extraction detects the archive mode |
 | Path and link restoration | Support for Chinese filenames, long paths, Windows symbolic links and junctions |
 | Progress and logs | Overall and per-file progress, processing logs, and Chinese and English UI |
-| Native interface | Win32 controls and GDI+ custom drawing, Per-Monitor V2 DPI awareness, single executable of about 2 MB |
+| Native interface | Win32 controls and GDI+ custom drawing, system DPI awareness, single executable of about 2 MB |
 
 ### Compression, Encryption and Archive Format
 
@@ -46,7 +46,7 @@ Measured throughput is **254.3 MiB/s** for compression and **325.1 MiB/s** for e
 
 ## Getting Started
 
-The GUI supports adding files or directories, setting an output location and selecting a processing mode. Extraction accepts a `.sy` archive; encrypted archives require the original passphrase. The interface language follows the system UI language and can be overridden with the `SFC_GUI_LANGUAGE` environment variable set to `zh`, `en` or `system`. Dependencies, building, running and testing are covered in [engineering practice](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令).
+Source code lives under `src/`, and build and test configuration lives under `BuildTest/`. The GUI supports adding files or directories, setting an output location and selecting a processing mode. Extraction accepts a `.sy` archive; encrypted archives require the original passphrase. The interface language follows the system UI language and can be overridden with the `SFC_GUI_LANGUAGE` environment variable set to `zh`, `en` or `system`. Dependencies, building, running and testing are covered in [engineering practice](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令).
 
 Extracting archives into an empty directory is recommended. Encryption provides content confidentiality; integrity and passphrase-derivation boundaries are documented in [engineering practice](Y_MultipleAgentWorkflow/Engineering/工程实践.md#13-威胁模型). Restoring symbolic links requires Developer Mode or the relevant privilege.
 

@@ -1,7 +1,7 @@
 // test_safequeue.cpp — SafeQueue 单元测试（纯手写断言，零外部依赖）
 // 覆盖：FIFO 出货、排空契约（done 后余量照常交付）、关闭后 push 拒绝、
 //       空且已关立即返回 false、多生产者多消费者不丢不重。
-#include "../../ThreadPool/SafeQueue.h"
+#include "../../src/ThreadPool/SafeQueue.h"
 
 #include <atomic>
 #include <cstdio>
