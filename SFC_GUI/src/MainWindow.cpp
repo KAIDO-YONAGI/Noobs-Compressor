@@ -92,6 +92,57 @@ int S(int dip)
     return MulDiv(dip, g_uiDpi, 96);
 }
 
+using GetDpiForWindowFn = UINT(WINAPI *)(HWND);
+using AdjustWindowRectExForDpiFn = BOOL(WINAPI *)(LPRECT, DWORD, BOOL, DWORD, UINT);
+using SystemParametersInfoForDpiFn = BOOL(WINAPI *)(UINT, UINT, PVOID, UINT, UINT);
+
+template <typename Function>
+Function resolveUser32Function(const char *name)
+{
+    const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    if (!user32) {
+        return nullptr;
+    }
+    return reinterpret_cast<Function>(reinterpret_cast<void *>(GetProcAddress(user32, name)));
+}
+
+UINT queryDpiForWindow(HWND hwnd)
+{
+    static const GetDpiForWindowFn function = resolveUser32Function<GetDpiForWindowFn>("GetDpiForWindow");
+    if (function) {
+        const UINT dpi = function(hwnd);
+        if (dpi > 0) {
+            return dpi;
+        }
+    }
+    const HDC screenDc = GetDC(nullptr);
+    const int dpi = screenDc ? GetDeviceCaps(screenDc, LOGPIXELSX) : 96;
+    if (screenDc) {
+        ReleaseDC(nullptr, screenDc);
+    }
+    return dpi > 0 ? static_cast<UINT>(dpi) : 96;
+}
+
+BOOL adjustWindowRectForDpi(RECT *rect, DWORD style, BOOL menu, DWORD exStyle, UINT dpi)
+{
+    static const AdjustWindowRectExForDpiFn function =
+        resolveUser32Function<AdjustWindowRectExForDpiFn>("AdjustWindowRectExForDpi");
+    if (function) {
+        return function(rect, style, menu, exStyle, dpi);
+    }
+    return AdjustWindowRectEx(rect, style, menu, exStyle);
+}
+
+BOOL systemParametersInfoForDpi(UINT action, UINT param, PVOID data, UINT winIni, UINT dpi)
+{
+    static const SystemParametersInfoForDpiFn function =
+        resolveUser32Function<SystemParametersInfoForDpiFn>("SystemParametersInfoForDpi");
+    if (function) {
+        return function(action, param, data, winIni, dpi);
+    }
+    return SystemParametersInfoW(action, param, data, winIni);
+}
+
 // 创建 32 位自顶向下 DIB 及其内存 DC；oldBitmap 用于销毁前恢复原选入位图。
 void createDib(HDC &dc, HBITMAP &bitmap, HGDIOBJ &oldBitmap, int width, int height)
 {
@@ -257,6 +308,12 @@ MainWindow::~MainWindow()
 
 bool MainWindow::create(int nCmdShow)
 {
+    // Windows 10 1507 不识别清单里的 PerMonitorV2，且没有 GetDpiForWindow；
+    // 此时在创建窗口前显式启用系统 DPI 感知，避免系统位图拉伸。
+    if (!GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow")) {
+        SetProcessDPIAware();
+    }
+
     // 子控件与自绘逻辑使用的画刷；字体在 WM_CREATE 获取实际窗口 DPI 后再创建。
     m_editBrush = CreateSolidBrush(RGB(252, 253, 254));
     m_disabledBrush = CreateSolidBrush(RGB(235, 238, 242));
@@ -325,7 +382,7 @@ void MainWindow::createFonts(UINT dpi)
     metrics.cbSize = sizeof(metrics);
     // SystemParametersInfoForDpi 按目标 DPI 返回缩放后的消息字体；
     // 旧系统不支持时退化为 12 像素基准字体。
-    if (!SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)) {
+    if (!systemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)) {
         metrics = {};
         metrics.cbSize = sizeof(metrics);
         if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
@@ -1312,14 +1369,14 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam)
     case WM_CREATE: {
         // 窗口创建完成后按所在显示器 DPI 创建字体，并按 720×450 DIP 换算
         // 边框尺寸后在工作区居中。
-        const UINT windowDpi = GetDpiForWindow(m_hwnd);
+        const UINT windowDpi = queryDpiForWindow(m_hwnd);
         m_dpi = windowDpi > 0 ? windowDpi : 96;
         g_uiDpi = static_cast<int>(m_dpi);
         createFonts(m_dpi);
 
         RECT windowRect{0, 0, MulDiv(720, static_cast<int>(m_dpi), 96), MulDiv(450, static_cast<int>(m_dpi), 96)};
         const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
-        AdjustWindowRectExForDpi(&windowRect, style, FALSE, 0, m_dpi);
+        adjustWindowRectForDpi(&windowRect, style, FALSE, 0, m_dpi);
         const int targetWidth = windowRect.right - windowRect.left;
         const int targetHeight = windowRect.bottom - windowRect.top;
         MONITORINFO monitorInfo{};
