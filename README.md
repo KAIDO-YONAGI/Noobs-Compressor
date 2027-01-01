@@ -46,7 +46,7 @@ flowchart LR
 
 ## 使用入口
 
-图形界面支持添加文件与目录、设置输出位置和选择处理模式；解压时选择 `.sy` 归档，加密归档使用创建时的口令。界面语言跟随系统 UI 语言，可通过环境变量 `SFC_GUI_LANGUAGE` 设为 `zh`、`en` 或 `system` 覆盖。依赖配置、构建、运行与测试见[工程实践](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令)。
+源码统一位于 `src/`，构建与测试配置位于 `BuildTest/`。图形界面支持添加文件与目录、设置输出位置和选择处理模式；解压时选择 `.sy` 归档，加密归档使用创建时的口令。界面语言跟随系统 UI 语言，可通过环境变量 `SFC_GUI_LANGUAGE` 设为 `zh`、`en` 或 `system` 覆盖。依赖配置、构建、运行与测试见[工程实践](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令)。
 
 建议将归档解压到空目录。加密提供内容机密性，完整性与口令派生边界见[工程实践](Y_MultipleAgentWorkflow/Engineering/工程实践.md#13-威胁模型)；恢复符号链接需要开发者模式或相应权限。
 

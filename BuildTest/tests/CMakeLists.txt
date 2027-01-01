@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # ========================
 # 核心库源清单与包含目录：与 GUI 构建共用 ../sfc_core.cmake 的唯一定义
 # ========================
-# 此前这里与 BuildTest/CMakeLists.txt 各抄一份 21 文件清单与 9 条 -I，漏改一处
+# 此前这里与 BuildTest/CMakeLists.txt 各抄一份 20 文件清单与 9 条 -I，漏改一处
 # 就会出现"GUI 编得过、测试链不上"的假绿，现已收敛。
 #
 # 另注（历史隐式依赖已消除）：My_Aes.h 现在只依赖 Commons/include/RuntimeLibrary.h，
@@ -56,8 +56,8 @@ set(SFC_TEST_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}")
 # ---- AES 单元测试（纯手写断言，零外部依赖） ----
 add_executable(test_aes
     test_aes.cpp
-    "${SFC_REPO_ROOT}/EncryptionModules/Aes/src/mainCircle.cpp"
-    "${SFC_REPO_ROOT}/EncryptionModules/Aes/src/AesFunctions.cpp"
+    "${SFC_SOURCE_ROOT}/EncryptionModules/Aes/src/mainCircle.cpp"
+    "${SFC_SOURCE_ROOT}/EncryptionModules/Aes/src/AesFunctions.cpp"
 )
 target_link_libraries(test_aes PRIVATE advapi32 bcrypt)
 add_test(NAME unit_aes COMMAND test_aes)
@@ -66,7 +66,7 @@ set_tests_properties(unit_aes PROPERTIES WORKING_DIRECTORY "${SFC_TEST_WORKDIR}"
 # ---- BufferPool 单元测试（纯手写断言，零外部依赖） ----
 add_executable(test_bufferpool
     test_bufferpool.cpp
-    "${SFC_REPO_ROOT}/BufferPool/BufferPool.cpp"
+    "${SFC_SOURCE_ROOT}/BufferPool/BufferPool.cpp"
 )
 add_test(NAME unit_bufferpool COMMAND test_bufferpool)
 set_tests_properties(unit_bufferpool PROPERTIES WORKING_DIRECTORY "${SFC_TEST_WORKDIR}")
@@ -74,8 +74,8 @@ set_tests_properties(unit_bufferpool PROPERTIES WORKING_DIRECTORY "${SFC_TEST_WO
 # ---- Huffman 单元测试（纯手写断言，零外部依赖） ----
 add_executable(test_huffman
     test_huffman.cpp
-    "${SFC_REPO_ROOT}/CompressionModules/Huffman/Core/src/Huffman.cpp"
-    "${SFC_REPO_ROOT}/CompressionModules/Huffman/Hufftype/HuffmanType.cpp"
+    "${SFC_SOURCE_ROOT}/CompressionModules/Huffman/Core/src/Huffman.cpp"
+    "${SFC_SOURCE_ROOT}/CompressionModules/Huffman/Hufftype/HuffmanType.cpp"
 )
 add_test(NAME unit_huffman COMMAND test_huffman)
 set_tests_properties(unit_huffman PROPERTIES WORKING_DIRECTORY "${SFC_TEST_WORKDIR}")
@@ -84,8 +84,8 @@ set_tests_properties(unit_huffman PROPERTIES WORKING_DIRECTORY "${SFC_TEST_WORKD
 # 只用 ToolClasses.h 的头文件内模板，链接 ToolClasses.cpp/EncodingUtils.cpp 以保持与其他测试一致
 add_executable(test_flagtype
     test_flagtype.cpp
-    "${SFC_REPO_ROOT}/CompressorFileSystem/Commons/src/ToolClasses.cpp"
-    "${SFC_REPO_ROOT}/CompressorFileSystem/Commons/src/EncodingUtils.cpp"
+    "${SFC_SOURCE_ROOT}/CompressorFileSystem/Commons/src/ToolClasses.cpp"
+    "${SFC_SOURCE_ROOT}/CompressorFileSystem/Commons/src/EncodingUtils.cpp"
 )
 add_test(NAME unit_flagtype COMMAND test_flagtype)
 set_tests_properties(unit_flagtype PROPERTIES WORKING_DIRECTORY "${SFC_TEST_WORKDIR}")

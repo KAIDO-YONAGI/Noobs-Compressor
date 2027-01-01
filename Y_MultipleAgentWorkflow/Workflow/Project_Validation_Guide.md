@@ -36,9 +36,9 @@ GUI Release 构建与全部测试（10/10 通过）。
 | 改动范围 | 最少验证 |
 |---|---|
 | 仅文档（`Y_MultipleAgentWorkflow/`、`README.md`） | 不需要构建 |
-| `CompressionModules/`、`EncryptionModules/` | 对应单元测试 + 端到端 roundtrip |
-| `CompressorFileSystem/`、`BufferPool/`、`ThreadPool/` | 全部单元测试 + 端到端 roundtrip |
-| `Y_Manager/`、`SFC_GUI/` | 完整构建 + 全部测试 + 界面冒烟 |
+| `src/CompressionModules/`、`src/EncryptionModules/` | 对应单元测试 + 端到端 roundtrip |
+| `src/CompressorFileSystem/`、`src/BufferPool/`、`src/ThreadPool/` | 全部单元测试 + 端到端 roundtrip |
+| `src/Y_Manager/`、`src/SFC_GUI/` | 完整构建 + 全部测试 + 界面冒烟 |
 | 归档格式、常量、`FileLibrary.h` | 完整构建 + 全部测试 + 更新格式规范 |
 
 ## 构建命令

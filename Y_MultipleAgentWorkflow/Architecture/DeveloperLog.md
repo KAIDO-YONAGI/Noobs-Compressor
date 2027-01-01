@@ -15,7 +15,7 @@
 
 ## 2027-01-01：同步原生 Win32 GUI 与调用引用
 
-- 任务：将 `SFC_GUI/` 的职责描述从 Qt 界面改为原生 Win32 界面，并把失效的 `CompressionWorker.cpp` 行号引用改为方法名。
+- 任务：将 `src/SFC_GUI/` 的职责描述从 Qt 界面改为原生 Win32 界面，并把失效的 `CompressionWorker.cpp` 行号引用改为方法名。
 - 关键文件/资源：`Architecture/系统与术语.md`
-- 验证证据：对照当前 `SFC_GUI/src/CompressionWorker.cpp`、`MainWindow.cpp` 与 `MainWindow_Compression.cpp` 核对调用入口与职责。
+- 验证证据：对照当前 `src/SFC_GUI/src/CompressionWorker.cpp`、`MainWindow.cpp` 与 `MainWindow_Compression.cpp` 核对调用入口与职责。
 - 维护计数：`0/5`（文档同步）。

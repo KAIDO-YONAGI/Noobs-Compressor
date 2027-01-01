@@ -25,9 +25,9 @@
 ## 并发资源
 
 - `workflow:Pipeline`
-- `path:Y_Manager/`
-- `path:BufferPool/`
-- `path:ThreadPool/`
+- `path:src/Y_Manager/`
+- `path:src/BufferPool/`
+- `path:src/ThreadPool/`
 
 ## 能力边界
 

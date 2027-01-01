@@ -26,7 +26,7 @@
 ## 并发资源
 
 - `workflow:GUI`
-- `path:SFC_GUI/`
+- `path:src/SFC_GUI/`
 
 ## 能力边界
 

@@ -26,11 +26,11 @@
 ## 并发资源
 
 - `workflow:ArchiveFormat`
-- `path:CompressorFileSystem/ArchiveFormat/`
-- `path:CompressorFileSystem/Commons/include/FileLibrary.h`
-- `path:CompressorFileSystem/Commons/include/RuntimeLibrary.h`
-- `path:CompressorFileSystem/Commons/src/FileSystemUtils.cpp`
-- `path:CompressorFileSystem/Commons/src/EncodingUtils.cpp`
+- `path:src/CompressorFileSystem/ArchiveFormat/`
+- `path:src/CompressorFileSystem/Commons/include/FileLibrary.h`
+- `path:src/CompressorFileSystem/Commons/include/RuntimeLibrary.h`
+- `path:src/CompressorFileSystem/Commons/src/FileSystemUtils.cpp`
+- `path:src/CompressorFileSystem/Commons/src/EncodingUtils.cpp`
 
 ## 能力边界
 

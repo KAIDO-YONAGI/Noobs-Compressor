@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(SimpleFilesCompressorGUI VERSION 2.2.2 LANGUAGES CXX)
-# 构建与测试位于根目录 BuildTest/（本文件为 GUI 构建，tests/ 为单元测试）：GUI 代码在 ../SFC_GUI，其余模块在仓库根各目录
+# 构建与测试位于根目录 BuildTest/（本文件为 GUI 构建，tests/ 为单元测试）：GUI 代码在 ../src/SFC_GUI，其余模块在 ../src 各目录
 # 核心库源清单与包含目录由 sfc_core.cmake 唯一定义（与 tests/ 共用，避免两份清单漂移）
 include("${CMAKE_CURRENT_LIST_DIR}/sfc_core.cmake")
 set(REPO_ROOT "${SFC_REPO_ROOT}")
-set(GUI_DIR "${SFC_REPO_ROOT}/SFC_GUI")
+set(GUI_DIR "${SFC_SOURCE_ROOT}/SFC_GUI")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

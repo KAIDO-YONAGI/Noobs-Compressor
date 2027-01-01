@@ -1,5 +1,4 @@
-// 由 SFC_GUI/translations/SimpleFilesCompressorGUI_zh_CN.ts 生成的中文翻译表。
-// 键为英文原文，值为简体中文译文，编码均为 UTF-8。
+// 简体中文翻译表：键为英文原文，值为简体中文译文，编码均为 UTF-8。
 static const TranslationEntry kZhTranslations[] = {
     { "AES Only", "仅 AES" },
     { "Add Files", "添加文件" },

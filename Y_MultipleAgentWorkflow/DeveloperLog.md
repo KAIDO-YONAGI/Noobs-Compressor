@@ -32,3 +32,9 @@
 - 接口签名以头文件为准，文档不另抄一份清单，避免与代码漂移。
 - 撰写与核验规则见 `Workflow\Documentation_Standard.md`。
 - `DevFiles/` 保持原样，不参与现行决策。
+
+## 2027-01-01：源码模块统一迁入 src/
+
+- 全部 C++ 源码目录由仓库根迁入 `src/`，`BuildTest` 保留在仓库根，构建脚本通过 `SFC_SOURCE_ROOT` 引用源码；权威文档中的模块路径同步加 `src/` 前缀。
+- 删除 `Y_Manager/MainLoop` 空壳入口，调用方改为直接包含 `CompressionLoop.h` 与 `DecompressionLoop.h`；全项目扫描未发现其他仅包含头文件或空壳类。
+- 验证证据：GUI Release 构建成功；测试工程构建成功，`ctest` 10/10 通过。

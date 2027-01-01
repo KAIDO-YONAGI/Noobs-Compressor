@@ -46,7 +46,7 @@ Measured throughput is **254.3 MiB/s** for compression and **325.1 MiB/s** for e
 
 ## Getting Started
 
-The GUI supports adding files or directories, setting an output location and selecting a processing mode. Extraction accepts a `.sy` archive; encrypted archives require the original passphrase. The interface language follows the system UI language and can be overridden with the `SFC_GUI_LANGUAGE` environment variable set to `zh`, `en` or `system`. Dependencies, building, running and testing are covered in [engineering practice](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令).
+Source code lives under `src/`, and build and test configuration lives under `BuildTest/`. The GUI supports adding files or directories, setting an output location and selecting a processing mode. Extraction accepts a `.sy` archive; encrypted archives require the original passphrase. The interface language follows the system UI language and can be overridden with the `SFC_GUI_LANGUAGE` environment variable set to `zh`, `en` or `system`. Dependencies, building, running and testing are covered in [engineering practice](Y_MultipleAgentWorkflow/Engineering/工程实践.md#8-命令).
 
 Extracting archives into an empty directory is recommended. Encryption provides content confidentiality; integrity and passphrase-derivation boundaries are documented in [engineering practice](Y_MultipleAgentWorkflow/Engineering/工程实践.md#13-威胁模型). Restoring symbolic links requires Developer Mode or the relevant privilege.
 

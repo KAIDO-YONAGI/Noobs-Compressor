@@ -22,14 +22,6 @@ namespace Y_flib
     public:
         static StrategyModules createModules(CompressionMode mode, const std::string &password);
 
-        /*    enum class CompressionMode : uint8_t
-            {
-                HuffmanAES  = 0, // 默认：Huffman压缩 + AES加密（向后兼容）
-                HuffmanOnly = 1, // 仅Huffman压缩，无加密
-                AESOnly     = 2, // 仅AES加密，无压缩
-                PackOnly    = 3  // 仅打包，无压缩无加密
-            };
-        */
         static CompressionMode idToMode(CompressStrategy id)
         {
             // id 来自归档文件头，属不可信输入，穷举校验通过后才映射回枚举。

@@ -8,9 +8,9 @@
 
 | 资源 | 位置 | 来源 |
 | --- | --- | --- |
-| 应用图标 `YONAGII_512x512.ico` | `SFC_GUI/` | 项目作者 |
+| 应用图标 `YONAGII_512x512.ico` | `src/SFC_GUI/` | 项目作者 |
 | 流程图 / UML / 结构图 | `DevFiles/FlowCharts/` | 项目作者 |
-| 界面背景图 `images/background.jpg` | `SFC_GUI/` | **第三方素材** |
+| 界面背景图 `images/background.jpg` | `src/SFC_GUI/` | **第三方素材** |
 
 界面背景为**第三方素材**，不属于本项目，也**不在 GPL-3.0 的覆盖范围内**。该图已缩放并压缩为
 1920×1080 JPEG（约 294 KB），作为 RCDATA 资源嵌入可执行文件；除该项外，上表其余资源
