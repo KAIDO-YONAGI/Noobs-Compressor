@@ -26,3 +26,10 @@
 - 关键文件/资源：`BuildTest/CMakeLists.txt`、`BuildTest/sfc_core.cmake`、`BuildTest/tests/CMakeLists.txt`、`BuildTest/tests/tool_archivebaseline.cpp`、`src/SFC_GUI/src/CompressionWorker.h`、`src/Y_Manager/`。
 - 验证证据：`cmake -S BuildTest -B BuildTest/build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release` 配置与构建成功；`cmake -S BuildTest/tests -B BuildTest/tests/build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release` 配置、构建、`ctest` 10/10 通过；核心源清单由 21 个减为 20 个 `.cpp`。
 - 维护计数：`1/5 → 2/5`。
+
+## 2027-01-01：固化 Win10 虚拟机无界面验证
+
+- 任务：新增 Win10 虚拟机注入、冒烟与恢复脚本，将无界面验证流程写入项目验证指南，并同步清单与构建说明中的 DPI 事实。
+- 关键文件/资源：`BuildTest/vm/win10_vm_test.sh`、`BuildTest/vm/guest_smoke.ps1`、`Y_MultipleAgentWorkflow/Workflow/Project_Validation_Guide.md`、`Y_MultipleAgentWorkflow/Engineering/工程实践.md`、`src/SFC_GUI/app.manifest`。
+- 验证证据：`win10_vm_test.sh prepare` 与 `collect` 在 Windows 10 Build 10240 虚拟机上完成注入、自动登录、`guest_smoke.ps1` 启动 GUI、结果回读与 `SAM`/`SOFTWARE` 恢复，`result.txt` 含 `WINDOW title=世凪的压缩软件` 与 `SMOKE_PASS`；GUI Release 构建成功，`ctest` 10/10 通过。
+- 维护计数：`2/5 → 3/5`。

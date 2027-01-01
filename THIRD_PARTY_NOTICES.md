@@ -27,7 +27,7 @@ GPL-3.0 只覆盖作者拥有版权的部分，覆盖不了他人素材。若你
 - 界面与核心代码链接 Windows 系统库（`user32`、`gdi32`、`gdiplus`、`comctl32`、
   `shell32`、`ole32`、`oleaut32`、`shlwapi`、`bcrypt`、`crypt32`、`advapi32`、`ws2_32`
   等）。这些组件随 Windows 提供，不随发布包分发。
-- 通用控件版本 6 与 Per-Monitor V2 DPI 感知由可执行文件内嵌的 `app.manifest` 声明。
+- 通用控件版本 6 与系统 DPI 感知由可执行文件内嵌的 `app.manifest` 声明。
 - 本项目不使用 Qt 或其他第三方界面库、压缩库或加密库。
 
 ## 3. 压缩与加密实现

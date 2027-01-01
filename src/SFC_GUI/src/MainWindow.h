@@ -24,7 +24,7 @@ class Graphics;
 /**
  * 主窗口。
  *
- * 负责创建 Win32 控件、按 DPI 计算布局、在离屏 DIB 上绘制自绘界面、
+ * 负责创建 Win32 控件、按系统 DPI 计算布局、在离屏 DIB 上绘制自绘界面、
  * 触发文件对话框，并管理压缩/解压工作线程。
  *
  * 线程约定：工作线程只通过回调把 UiEvent 写入 m_workerEvents 并 PostMessage
@@ -97,8 +97,7 @@ private:
 
     // 窗口与资源初始化/释放。
     bool createControls();
-    void createFonts(UINT dpi);
-    void applyFontsToControls();
+    void createFonts();
     bool loadBackgroundImage();
     bool loadIcons();
     void destroyResources();
@@ -179,11 +178,9 @@ private:
     HWND m_hwnd = nullptr;
 
     // 子控件字体（交给 EDIT/LISTBOX/COMBOBOX）与 GDI+ 自绘文本字体。
-    // GDI+ 字体由 m_font/m_fontBold 创建，DPI 变化时一并重建。
+    // GDI+ 字体由 m_font/m_fontBold 创建。
     HFONT m_font = nullptr;
     HFONT m_fontBold = nullptr;
-    LOGFONTW m_logFont{};
-    LOGFONTW m_logFontBold{};
     Gdiplus::Font *m_textFont = nullptr;
     Gdiplus::Font *m_textFontBold = nullptr;
     HBRUSH m_editBrush = nullptr;

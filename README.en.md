@@ -16,7 +16,7 @@ A shared pipeline combines codecs, block-based concurrency and filesystem handli
 | Four processing modes | Huffman compression, compression with encryption, encryption only and packing only; extraction detects the archive mode |
 | Path and link restoration | Support for Chinese filenames, long paths, Windows symbolic links and junctions |
 | Progress and logs | Overall and per-file progress, processing logs, and Chinese and English UI |
-| Native interface | Win32 controls and GDI+ custom drawing, Per-Monitor V2 DPI awareness, single executable of about 2 MB |
+| Native interface | Win32 controls and GDI+ custom drawing, system DPI awareness, single executable of about 2 MB |
 
 ### Compression, Encryption and Archive Format
 

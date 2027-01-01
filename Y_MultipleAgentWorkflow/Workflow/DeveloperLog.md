@@ -15,3 +15,10 @@
 - 任务：同步 `Project_Validation_Guide.md` 的构建命令、环境与成功标准，移除 Qt 构建分支。
 - 验证证据：GUI Release 构建在 `BuildTest/build` 执行成功；测试工程在 `BuildTest/tests/build` 构建并由 `ctest` 执行，10/10 通过；产物与测试目录位于忽略目录。
 - 维护计数：`0/5`（纯文档同步）。
+
+## 2027-01-01：固化 Win10 虚拟机无界面验证
+
+- 任务：在项目验证指南中记录 Win10 虚拟机离线注入、无界面启动、结果回读与恢复流程，并补充触发条件与成功标准。
+- 关键文件/资源：`Workflow/Project_Validation_Guide.md`、`BuildTest/vm/win10_vm_test.sh`、`BuildTest/vm/guest_smoke.ps1`。
+- 验证证据：脚本在 Windows 10 Build 10240 虚拟机上完成一次 `prepare`、自动启动与 `collect` 循环，恢复后的 `SAM` 与 `SOFTWARE` 与备份 `cmp` 一致，`result.txt` 含 `SMOKE_PASS`。
+- 维护计数：`0/5`（纯文档同步）。
